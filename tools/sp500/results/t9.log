@@ -1,0 +1,14 @@
+S&P 500 members DEV+VAL  Q_LEGACY CAGR  13.0%  maxDD  -19.4%  Sharpe 0.94  trades 188
+S&P 500 members DEV+VAL  Q_STRICT CAGR  13.0%  maxDD  -19.9%  Sharpe 0.94  trades 184
+S&P 500 members TEST     Q_LEGACY CAGR   6.1%  maxDD  -18.8%  Sharpe 0.45  trades 111
+S&P 500 members TEST     Q_STRICT CAGR   7.0%  maxDD  -22.6%  Sharpe 0.47  trades 116
+U5 non-members  DEV+VAL  Q_LEGACY CAGR   4.7%  maxDD  -35.0%  Sharpe 0.36  trades 229
+U5 non-members  DEV+VAL  Q_STRICT CAGR   6.1%  maxDD  -26.4%  Sharpe 0.43  trades 226
+U5 non-members  TEST     Q_LEGACY CAGR   2.2%  maxDD  -25.9%  Sharpe 0.21  trades 129
+U5 non-members  TEST     Q_STRICT CAGR   3.5%  maxDD  -26.3%  Sharpe 0.28  trades 127
+
+Pass rule (Q_STRICT vs Q_LEGACY):
+members DEV+VAL pass | TEST FAIL
+U5 DEV+VAL pass | TEST pass
+members: buy events legacy 5855, strict 6283, only legacy 472, only strict 900
+U5: buy events legacy 6429, strict 7074, only legacy 382, only strict 1027

@@ -1,0 +1,16 @@
+=== Round 37 Data-Snooping Gates (10 variants, 4756 daily bars 2008-2026) ===
+Hansen SPA p-value (family vs CUR, consistent): 0.4963 (max t=1.30; pass < 0.05)
+PBO (CSCV, 16 blocks, 12870 splits): 0.7802 (pass < 0.50)
+
+Variant     | Sharpe |    DSR | SPA_p(alone)
+---------------------------------------------
+R_VAM       |  0.551 |  0.977 |       0.4156
+R_BUYB      |  0.638 |  0.991 |       0.1279
+R_OBV       |  0.626 |  0.990 |       0.0769
+R_LRISK     |  0.687 |  0.995 |       0.1049
+R_QUAL      |  0.663 |  0.993 |       0.0819
+R_COMP      |  0.592 |  0.985 |       0.2498
+CAP2        |  0.544 |  0.975 |       1.0000
+COMP_CAP2   |  0.541 |  0.976 |       0.4046
+COMP_SIZE   |  0.669 |  0.994 |       1.0000
+BREADTH     |  0.554 |  0.977 |       1.0000

@@ -1,0 +1,27 @@
+
+===== DEV: 370 stocks, 2008-01-01 .. 2018-12-31   SPY: CAGR 7.2%  maxDD -51.9%  Sharpe 0.45
+rule  trades   win   avg  ci_lo  ci_hi   med   pf     t  bars  worst  cagr10   dd10  sharpe10  neg_years  worst_year
+ SW1   21745 63.40  0.18  -0.07   0.40  0.62 1.16  7.00   3.0 -53.05   -0.97 -34.24      0.02          5      -20.08
+ SW2   25732 63.24  0.12  -0.10   0.31  0.64 1.11  5.30   3.0 -45.08   -2.58 -44.04     -0.09          7      -23.53
+ SW3   12535 61.40  0.13  -0.08   0.31  0.61 1.11  3.98   4.0 -37.83   -4.69 -46.81     -0.25          7      -20.27
+ SW4    4214 59.25  0.35  -0.34   1.08  0.75 1.18  3.27   4.0 -57.51   -4.41 -47.98     -0.17          8      -20.18
+ SW5    4821 40.14 -0.13  -0.76   0.48 -1.27 0.95 -1.05  15.0 -82.16   -4.68 -43.93     -0.19          7      -30.62
+long-term variants (repo portfolio model, next open), from 2012-01-01
+          cagr     dd  sharpe  sortino  c2022  dCAGR  dSharpe   dDD
+variant                                                            
+CUR      13.21 -23.07    0.97     1.24    NaN   0.00     0.00  0.00
+X2       12.11 -23.00    0.91     1.14    NaN  -1.10    -0.06  0.07
+X3        9.55 -26.88    0.74     0.92    NaN  -3.65    -0.23 -3.81
+X4       12.43 -22.51    0.94     1.19    NaN  -0.78    -0.03  0.56
+X5       12.64 -22.04    0.94     1.21    NaN  -0.57    -0.03  1.02
+E1       13.21 -22.81    0.98     1.25    NaN   0.00     0.01  0.25
+X1       13.21 -23.07    0.97     1.24    NaN   0.00     0.00  0.00
+10-slot use of the long-term signals, from 2012-01-01
+                       rule  cagr     dd  sharpe  sortino  cagr_p10  cagr_p90
+             P0 random pick 12.08 -26.12    0.82     1.09     10.95     14.02
+  P1 highest 6-month return 13.90 -20.55    0.94     1.26     13.90     13.90
+P2 random + fill free slots 11.84 -18.38    0.78     1.05     10.36     13.37
+
+real	0m42.340s
+user	0m55.366s
+sys	0m1.475s

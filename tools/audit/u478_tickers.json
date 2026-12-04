@@ -1,0 +1,884 @@
+{
+  "description": "Deterministic <500-stock benchmark universe (Round 38+): 346 cached US equities + 132 balanced 11-sector U330 stocks w/ laggards",
+  "count": 478,
+  "cohorts": {
+    "CACHE_346": [
+      "A",
+      "AAL",
+      "AAOI",
+      "AAPL",
+      "ABBV",
+      "ABCL",
+      "ABNB",
+      "ABT",
+      "ADBE",
+      "ADI",
+      "ADM",
+      "ADP",
+      "ADSK",
+      "AEE",
+      "AEHR",
+      "AEM",
+      "AEP",
+      "AES",
+      "ALAB",
+      "ALL",
+      "ALLE",
+      "AMAT",
+      "AMD",
+      "AME",
+      "AMGN",
+      "AMP",
+      "AMPL",
+      "AMT",
+      "AMZN",
+      "ANET",
+      "AON",
+      "APA",
+      "APH",
+      "ARGX",
+      "ARM",
+      "AS",
+      "ASML",
+      "ASND",
+      "ATO",
+      "AVAV",
+      "AVGO",
+      "AXP",
+      "BBD",
+      "BBWI",
+      "BDX",
+      "BE",
+      "BIIB",
+      "BKNG",
+      "BMY",
+      "BOX",
+      "BRK-B",
+      "BX",
+      "BXP",
+      "CAH",
+      "CAKE",
+      "CAT",
+      "CB",
+      "CBOE",
+      "CCI",
+      "CDNA",
+      "CDNS",
+      "CEG",
+      "CELH",
+      "CF",
+      "CI",
+      "CIEN",
+      "CIFR",
+      "CINF",
+      "CIRC",
+      "CL",
+      "CLS",
+      "CMCSA",
+      "CME",
+      "CMG",
+      "CNP",
+      "COHR",
+      "COP",
+      "COST",
+      "CPAY",
+      "CPRT",
+      "CPT",
+      "CRDO",
+      "CRL",
+      "CRM",
+      "CRWD",
+      "CSCO",
+      "CSX",
+      "CTAS",
+      "D",
+      "DECK",
+      "DELL",
+      "DHR",
+      "DIS",
+      "DKS",
+      "DUK",
+      "DXCM",
+      "EBAY",
+      "ECL",
+      "EIX",
+      "EL",
+      "ELF",
+      "EME",
+      "EMR",
+      "ENTG",
+      "EOG",
+      "EQIX",
+      "EQT",
+      "ERIE",
+      "ESLT",
+      "ESTC",
+      "ETR",
+      "EVRG",
+      "EXPE",
+      "EXR",
+      "FANG",
+      "FAST",
+      "FCEL",
+      "FCX",
+      "FDS",
+      "FFIV",
+      "FICO",
+      "FITB",
+      "FOXA",
+      "FRT",
+      "FSLR",
+      "FTNT",
+      "GDDY",
+      "GE",
+      "GEN",
+      "GEV",
+      "GH",
+      "GILD",
+      "GKOS",
+      "GLW",
+      "GMAB",
+      "GOOG",
+      "GOOGL",
+      "GRMN",
+      "GS",
+      "GWW",
+      "HAS",
+      "HBAN",
+      "HD",
+      "HDB",
+      "HIG",
+      "HLT",
+      "HNST",
+      "HON",
+      "HOOD",
+      "HPE",
+      "HSAI",
+      "HSY",
+      "HUBB",
+      "HUT",
+      "HWM",
+      "IBM",
+      "IDXX",
+      "ING",
+      "INTC",
+      "INTU",
+      "IREN",
+      "ISRG",
+      "ITUB",
+      "ITW",
+      "JBL",
+      "JNJ",
+      "JPM",
+      "KEYS",
+      "KLAC",
+      "KMB",
+      "KMI",
+      "KNSA",
+      "KO",
+      "LAES",
+      "LIN",
+      "LITE",
+      "LLY",
+      "LNT",
+      "LRCX",
+      "LSCC",
+      "LVS",
+      "M",
+      "MA",
+      "MAR",
+      "MCD",
+      "MCHP",
+      "MCO",
+      "MDB",
+      "MDLZ",
+      "MDT",
+      "MELI",
+      "META",
+      "MMM",
+      "MNST",
+      "MO",
+      "MPWR",
+      "MRK",
+      "MRNA",
+      "MRVL",
+      "MS",
+      "MSCI",
+      "MSFT",
+      "MSI",
+      "MTCH",
+      "MTD",
+      "MTSI",
+      "MU",
+      "NBIS",
+      "NDAQ",
+      "NDSN",
+      "NEE",
+      "NEM",
+      "NET",
+      "NFLX",
+      "NI",
+      "NIO",
+      "NLST",
+      "NOC",
+      "NSC",
+      "NTAP",
+      "NTRS",
+      "NU",
+      "NUE",
+      "NVDA",
+      "NVO",
+      "NVS",
+      "NXPI",
+      "NXT",
+      "ODFL",
+      "OGN",
+      "OKTA",
+      "ONC",
+      "ORCL",
+      "OSCR",
+      "PANW",
+      "PARA",
+      "PAYX",
+      "PCVX",
+      "PDD",
+      "PEG",
+      "PENG",
+      "PEP",
+      "PGNY",
+      "PGR",
+      "PH",
+      "PLD",
+      "PLTR",
+      "PNC",
+      "PODD",
+      "PSA",
+      "PTC",
+      "PWR",
+      "QCOM",
+      "QLYS",
+      "RBRK",
+      "RCL",
+      "REG",
+      "REGN",
+      "RF",
+      "RGXTF",
+      "RH",
+      "RIG",
+      "RIOT",
+      "RJF",
+      "RKLB",
+      "RKT",
+      "RL",
+      "ROK",
+      "RSG",
+      "RVTY",
+      "RXRX",
+      "S",
+      "SAIL",
+      "SANM",
+      "SBAC",
+      "SCHW",
+      "SEZL",
+      "SHW",
+      "SIBN",
+      "SIG",
+      "SLS",
+      "SMCI",
+      "SMMT",
+      "SN",
+      "SNDK",
+      "SNOW",
+      "SNY",
+      "SO",
+      "SPG",
+      "SPGI",
+      "STRL",
+      "STT",
+      "STX",
+      "STZ",
+      "SWK",
+      "SYF",
+      "SYK",
+      "SYM",
+      "TDG",
+      "TE",
+      "TEM",
+      "TENB",
+      "TER",
+      "TGTX",
+      "TJX",
+      "TLN",
+      "TMUS",
+      "TPR",
+      "TRGP",
+      "TROW",
+      "TSEM",
+      "TSLA",
+      "TSM",
+      "TT",
+      "TTMI",
+      "TVTX",
+      "TXN",
+      "TYL",
+      "UDR",
+      "UL",
+      "ULTA",
+      "UNH",
+      "UNP",
+      "URI",
+      "USB",
+      "UTHR",
+      "V",
+      "VEEV",
+      "VICR",
+      "VLTO",
+      "VRSK",
+      "VRSN",
+      "VRT",
+      "VRTX",
+      "VST",
+      "VSXY",
+      "WAY",
+      "WDC",
+      "WFC",
+      "WM",
+      "WMB",
+      "WST",
+      "XEL",
+      "XPEV",
+      "YUM",
+      "ZS"
+    ],
+    "U330_132": [
+      {
+        "sym": "AMCX",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "CCOI",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "EVC",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "GTN",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "IRDM",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "LUMN",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "NYT",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "SBGI",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "SPOK",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "T",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "TRIP",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "VZ",
+        "sector": "COMMUNICATION_SERVICES"
+      },
+      {
+        "sym": "AAP",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "AZO",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "BKE",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "CATO",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "CRI",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "GCO",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "KSS",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "LOW",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "ORLY",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "ROST",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "UAA",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "WHR",
+        "sector": "CONSUMER_DISCRETIONARY"
+      },
+      {
+        "sym": "BGS",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "CAG",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "CLX",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "FLO",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "HAIN",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "HLF",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "JJSF",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "MED",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "PG",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "PM",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "TAP",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "UNFI",
+        "sector": "CONSUMER_STAPLES"
+      },
+      {
+        "sym": "CLB",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "CNX",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "DVN",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "HP",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "MUR",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "NOV",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "OIS",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "OKE",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "PBF",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "PTEN",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "SLB",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "VLO",
+        "sector": "ENERGY"
+      },
+      {
+        "sym": "AIG",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "ASB",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "BEN",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "C",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "CUBI",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "FHN",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "FULT",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "GNW",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "IVZ",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "LNC",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "TFC",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "VLY",
+        "sector": "FINANCIALS"
+      },
+      {
+        "sym": "AGEN",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "AMRN",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "BAX",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "CVS",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "DVA",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "INCY",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "MNKD",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "NKTR",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "OMER",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "PRGO",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "TEVA",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "UHS",
+        "sector": "HEALTH_CARE"
+      },
+      {
+        "sym": "AGCO",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "ALGT",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "ARCB",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "DAL",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "ETN",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "GBX",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "KMT",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "LUV",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "MTW",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "SKYW",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "TITN",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "UAL",
+        "sector": "INDUSTRIALS"
+      },
+      {
+        "sym": "ACN",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "ADTN",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "BB",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "CMTL",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "CTSH",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "DDD",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "EXTR",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "NTGR",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "PLXS",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "SWKS",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "UIS",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "XRX",
+        "sector": "INFORMATION_TECHNOLOGY"
+      },
+      {
+        "sym": "ALB",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "APD",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "CENX",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "CMC",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "EMN",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "HUN",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "KOP",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "LYB",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "MLM",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "OLN",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "STLD",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "TROX",
+        "sector": "MATERIALS"
+      },
+      {
+        "sym": "AKR",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "BDN",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "DEI",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "ESS",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "HIW",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "HST",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "KRG",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "O",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "PDM",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "SLG",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "UHT",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "VTR",
+        "sector": "REALESTATE"
+      },
+      {
+        "sym": "AVA",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "AWR",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "CMS",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "ES",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "EXC",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "HE",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "IDA",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "MGEE",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "OTTR",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "PCG",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "POR",
+        "sector": "UTILITIES"
+      },
+      {
+        "sym": "PPL",
+        "sector": "UTILITIES"
+      }
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+
+===== A: momentum sleeve on 1,124 stocks (U40+U330+U3+U4): pooled CAGR / Sharpe / maxDD; ok = rule 1 vs M0; better = higher Sharpe or smaller DD =====
+         TEST_cagr  TEST_sh  TEST_dd  TEST_ok  TEST_better
+variant                                                   
+M0            4.82     0.34   -25.50     True        False
+K21S          3.80     0.29   -27.38    False        False
+K21T          3.24     0.26   -27.83    False        False
+K8S           4.84     0.34   -25.51     True         True
+K8T           4.90     0.34   -25.47     True         True
+TR10          4.75     0.34   -24.62     True         True
+TR20          4.74     0.35   -24.01     True         True
+C1            3.52     0.28   -27.03    False        False
+C2            3.90     0.30   -26.69    False        False
+TEST trades: M0 {'trades': 2141, 'win': np.float64(23.87), 'avg': np.float64(2.5), 'ci': '-1.05..+6.31', 'top5': np.float64(289.22), 'med_bars': np.float64(46.0)} | K21S {'trades': 3165, 'win': np.float64(30.74), 'avg': np.float64(0.8), 'ci': '-1.05..+2.66', 'top5': np.float64(470.64), 'med_bars': np.float64(33.0)} | K8S {'trades': 2248, 'win': np.float64(24.91), 'avg': np.float64(2.29), 'ci': '-0.71..+5.53', 'top5': np.float64(287.72), 'med_bars': np.float64(43.0)}
+slice 2022: M0 -14.6%/-25, K21S -17.7%/-27, K21T -18.1%/-28, K8S -14.7%/-26, K8T -14.6%/-25, TR10 -14.5%/-24, TR20 -14.3%/-23, C1 -17.3%/-27, C2 -17.3%/-27
+
+--- 0.40% a side, TEST ---
+         TEST_cagr  TEST_sh  TEST_dd  TEST_ok  TEST_better
+variant                                                   
+M0            2.82     0.24   -26.35     True        False
+K21S          0.69     0.13   -28.78    False        False
+K21T          0.35     0.12   -29.22    False        False
+K8S           2.74     0.24   -26.50    False        False
+K8T           2.83     0.24   -26.47     True         True
+TR10          2.75     0.24   -25.28    False         True
+TR20          2.74     0.24   -24.68     True         True
+C1            0.60     0.13   -28.44    False        False
+C2            0.73     0.13   -28.10    False        False
+
+--- gates, round 36 sleeve (1,124 stocks) family (8 variants, 2008-2026 daily pooled returns) ---
+Hansen SPA p (no variant beats CUR): consistent 0.080, lower 0.040, upper 0.080
+PBO (CSCV, 16 blocks, 12870 splits): 0.360
+variant  sharpe_ann   DSR  spa_p_alone
+   K21S       0.497 0.980        0.522
+   K21T       0.481 0.977        0.774
+    K8S       0.513 0.983        0.085
+    K8T       0.516 0.984        0.015
+   TR10       0.517 0.984        0.740
+   TR20       0.526 0.985        0.756
+     C1       0.494 0.980        0.753
+     C2       0.504 0.982        0.575
+
+===== A: momentum sleeve on U5, fresh: pooled CAGR / Sharpe / maxDD; ok = rule 1 vs M0; better = higher Sharpe or smaller DD =====
+         TEST_cagr  TEST_sh  TEST_dd  TEST_ok  TEST_better
+variant                                                   
+M0            0.25     0.13   -32.36     True        False
+K21S         -1.05     0.07   -33.68    False        False
+K21T         -0.65     0.09   -32.67    False        False
+K8S           0.28     0.13   -32.48     True         True
+K8T           0.27     0.13   -32.30     True         True
+TR10          0.30     0.12   -30.89    False         True
+TR20          0.05     0.10   -29.80    False         True
+C1            0.36     0.13   -30.62    False         True
+C2           -0.37     0.09   -32.67    False        False
+TEST trades: M0 {'trades': 1045, 'win': np.float64(19.23), 'avg': np.float64(-1.47), 'ci': '-4.38..+1.83', 'top5': nan, 'med_bars': np.float64(36.0)} | K21S {'trades': 1428, 'win': np.float64(26.26), 'avg': np.float64(-1.31), 'ci': '-3.12..+0.53', 'top5': nan, 'med_bars': np.float64(26.0)} | K8S {'trades': 1075, 'win': np.float64(20.28), 'avg': np.float64(-1.68), 'ci': '-4.39..+1.07', 'top5': nan, 'med_bars': np.float64(34.0)}
+slice 2022: M0 -21.6%/-26, K21S -22.1%/-27, K21T -22.0%/-26, K8S -21.6%/-26, K8T -21.4%/-26, TR10 -21.5%/-25, TR20 -21.3%/-24, C1 -21.2%/-25, C2 -22.3%/-26
+
+===== B: long-term system on fresh U5 (price rules only) =====
+         TEST_cagr  TEST_sh  TEST_dd  TEST_ok  TEST_better
+variant                                                   
+CUR           4.98     0.35   -24.56     True        False
+K15A          4.93     0.36   -22.40     True         True
+K15B          4.68     0.36   -21.14     True         True
+
+--- gates, rule 1 on U5 family (2 variants, 2008-2026 daily pooled returns) ---
+Hansen SPA p (no variant beats CUR): consistent 0.538, lower 0.506, upper 0.538
+PBO (CSCV, 16 blocks, 12870 splits): 0.128
+variant  sharpe_ann   DSR  spa_p_alone
+   K15A       0.546 0.990        0.531
+   K15B       0.558 0.991        0.629

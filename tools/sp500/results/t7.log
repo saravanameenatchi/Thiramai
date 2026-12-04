@@ -1,0 +1,19 @@
+618 stocks
+DEV+VAL  BASE  CAGR  12.7%  maxDD  -20.6%  Sharpe 0.90  trades 190  win 38%
+DEV+VAL  R1    CAGR  12.3%  maxDD  -21.1%  Sharpe 0.86  trades 195  win 41%
+DEV+VAL  R2    CAGR  14.4%  maxDD  -20.1%  Sharpe 0.97  trades 179  win 37%
+DEV+VAL  R3    CAGR  11.1%  maxDD  -23.9%  Sharpe 0.82  trades 873  win 45%
+DEV+VAL  R4    CAGR  13.7%  maxDD  -23.7%  Sharpe 0.91  trades 274  win 43%
+TEST     BASE  CAGR   0.9%  maxDD  -31.7%  Sharpe 0.14  trades 120  win 27%
+TEST     R1    CAGR   2.6%  maxDD  -32.2%  Sharpe 0.24  trades 116  win 27%
+TEST     R2    CAGR   5.1%  maxDD  -19.0%  Sharpe 0.40  trades 118  win 26%
+TEST     R3    CAGR  -0.2%  maxDD  -29.9%  Sharpe 0.06  trades 630  win 41%
+TEST     R4    CAGR   2.5%  maxDD  -25.3%  Sharpe 0.22  trades 194  win 37%
+
+Pass rule vs BASE (Sharpe >= base, CAGR >= base - 0.5, DD no more than 3 pts worse) in both periods:
+R1 DEV+VAL FAIL | TEST pass => not adopted
+R2 DEV+VAL pass | TEST pass => PASS
+R3 DEV+VAL FAIL | TEST FAIL => not adopted
+R4 DEV+VAL FAIL | TEST pass => not adopted
+SPY 2011-2021 CAGR 14.9%  maxDD -33.7%  Sharpe 0.91
+SPY 2022-2026 CAGR 10.9%  maxDD -24.5%  Sharpe 0.68

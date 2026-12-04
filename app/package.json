@@ -1,0 +1,19 @@
+{
+  "name": "lti-chart",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local TradingView-style chart that runs the Long-Term Investor v2 (Pine) rules on free public data",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "smoke": "node test/ui-smoke.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "lightweight-charts": "^5.3.0"
+  }
+}

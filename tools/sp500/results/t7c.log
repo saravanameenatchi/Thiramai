@@ -1,0 +1,13 @@
+(post-hoc, information only: R2 with one leg of the composite at a time, quality gate ON, median of 15 seeds)
+DEV+VAL  base         CAGR  12.5%  maxDD  -19.8%  Sharpe 0.92
+DEV+VAL  comp         CAGR  15.8%  maxDD  -18.7%  Sharpe 1.07
+DEV+VAL  leg_value    CAGR  12.3%  maxDD  -19.6%  Sharpe 0.90
+DEV+VAL  leg_quality  CAGR  16.0%  maxDD  -19.8%  Sharpe 1.11
+DEV+VAL  leg_trend    CAGR  11.7%  maxDD  -17.9%  Sharpe 0.90
+DEV+VAL  leg_smart    CAGR  13.7%  maxDD  -18.3%  Sharpe 0.97
+TEST     base         CAGR   4.8%  maxDD  -18.9%  Sharpe 0.38
+TEST     comp         CAGR   6.5%  maxDD  -16.9%  Sharpe 0.51
+TEST     leg_value    CAGR   4.8%  maxDD  -22.2%  Sharpe 0.36
+TEST     leg_quality  CAGR   6.9%  maxDD  -22.0%  Sharpe 0.50
+TEST     leg_trend    CAGR  10.2%  maxDD  -21.9%  Sharpe 0.80
+TEST     leg_smart    CAGR   4.1%  maxDD  -23.2%  Sharpe 0.34

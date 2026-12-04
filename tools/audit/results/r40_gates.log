@@ -1,0 +1,15 @@
+=== Round 37 Data-Snooping Gates (9 variants, 4761 daily bars 2008-2026) ===
+Hansen SPA p-value (family vs CUR, consistent): 0.4438 (max t=1.09; pass < 0.05)
+PBO (CSCV, 16 blocks, 12870 splits): 0.5821 (pass < 0.50)
+
+Variant     | Sharpe |    DSR | SPA_p(alone)
+---------------------------------------------
+CUR_50      |  0.577 |  0.985 |       0.4246
+CUR_50_PRI  |  0.623 |  0.991 |       0.2657
+P2_VCP_50   |  0.600 |  0.988 |       0.2607
+P3_WEIN_50  |  0.546 |  0.979 |       1.0000
+P3_WEIN_50_PR |  0.588 |  0.987 |       0.3556
+P4_AVWAP_65 |  0.569 |  0.984 |       0.1329
+P4_AVWAP_50 |  0.561 |  0.982 |       1.0000
+P6_WYWEIN_50 |  0.687 |  0.996 |       0.1379
+P6_WYWEIN_PR |  0.667 |  0.995 |       0.2717

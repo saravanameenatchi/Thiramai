@@ -1,0 +1,11 @@
+
+===== U5: 1286 stocks, 2012-01-01 .. 2026-11-25   SPY: CAGR 14.4%  maxDD -33.7%  Sharpe 0.89
+variant  legs   win  avg  med  lose10   worst  pool_cagr  pool_dd  pool_sh  s10_cagr  s10_dd  s10_sh
+    CUR  4565 30.95 4.25 -6.3   32.07 -133.65      12.52   -34.82     0.73      7.57  -44.45    0.46
+Z1 volatility sizing 4565 30.95 4.25 -6.3 32.07 -133.65 NaN NaN NaN 6.4 -27.66 0.53
+
+difference to CUR
+                      d_pool_cagr  d_pool_sh  d_s10_cagr  d_s10_dd  d_s10_sh  d_lose10
+variant                                                                               
+CUR                           0.0        0.0        0.00       0.0      0.00       0.0
+Z1 volatility sizing          NaN        NaN       -1.17      16.8      0.07       0.0

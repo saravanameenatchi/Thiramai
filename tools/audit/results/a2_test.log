@@ -1,0 +1,76 @@
+
+===== U40: 40 stocks, 2019-01-01 .. 2026-11-25   SPY: CAGR 16.0%  maxDD -33.7%  Sharpe 0.86
+rule  trades   win  avg  ci_lo  ci_hi  med  pf    t  bars  worst  cagr10  dd10  sharpe10  neg_years  worst_year
+ SW8     610 64.26 0.73   0.27   1.19 1.04 1.7 4.73   4.0 -23.62    6.03 -9.68      0.97          2       -3.58
+long-term variants (repo portfolio model, next open), from 2019-01-01
+          cagr     dd  sharpe  sortino  c2022  dCAGR  dSharpe   dDD
+variant                                                            
+CUR      20.84 -20.27    1.15     1.47 -10.08   0.00     0.00  0.00
+X2       18.14 -17.72    1.11     1.45 -11.95  -2.70    -0.04  2.55
+X3       12.31 -19.98    0.89     1.11 -12.99  -8.54    -0.26  0.29
+X4       14.99 -17.84    0.95     1.24 -11.83  -5.86    -0.20  2.43
+X5       21.30 -21.35    1.16     1.47  -9.27   0.45     0.01 -1.08
+E1       21.54 -22.15    1.18     1.51  -8.36   0.69     0.03 -1.87
+X1       21.43 -20.27    1.19     1.55 -10.08   0.59     0.04 -0.00
+10-slot use of the long-term signals, from 2019-01-01
+                       rule  cagr     dd  sharpe  sortino  cagr_p10  cagr_p90
+             P0 random pick 18.04 -19.27    0.99     1.32     16.78     18.70
+  P1 highest 6-month return 18.65 -19.83    1.00     1.33     18.65     18.65
+P2 random + fill free slots 15.63 -19.65    0.90     1.20     14.61     16.15
+
+===== U330: 330 stocks, 2019-01-01 .. 2026-11-25   SPY: CAGR 16.0%  maxDD -33.7%  Sharpe 0.86
+rule  trades   win  avg  ci_lo  ci_hi  med   pf    t  bars  worst  cagr10   dd10  sharpe10  neg_years  worst_year
+ SW8    2554 61.59 0.18  -0.19   0.54 0.81 1.13 2.12   4.0 -26.04    0.61 -30.31      0.11          2      -17.57
+long-term variants (repo portfolio model, next open), from 2019-01-01
+         cagr     dd  sharpe  sortino  c2022  dCAGR  dSharpe   dDD
+variant                                                           
+CUR      8.62 -26.82    0.57     0.74  -2.93   0.00     0.00  0.00
+X2       5.87 -27.53    0.43     0.55  -8.63  -2.75    -0.14 -0.72
+X3       5.43 -27.41    0.41     0.56 -18.54  -3.19    -0.16 -0.59
+X4       8.92 -23.70    0.61     0.81  -4.58   0.31     0.04  3.12
+X5       7.82 -26.96    0.53     0.69  -5.82  -0.80    -0.04 -0.14
+E1       6.84 -32.09    0.47     0.60  -5.88  -1.77    -0.10 -5.27
+X1       9.32 -20.81    0.63     0.83  -2.93   0.70     0.05  6.01
+10-slot use of the long-term signals, from 2019-01-01
+                       rule  cagr     dd  sharpe  sortino  cagr_p10  cagr_p90
+             P0 random pick 10.12 -35.19    0.58     0.78      9.52     11.25
+  P1 highest 6-month return  9.08 -35.57    0.52     0.71      9.08      9.08
+P2 random + fill free slots  8.59 -33.13    0.53     0.72      8.00      9.44
+
+===== U3: 444 stocks, 2019-01-01 .. 2026-11-25   SPY: CAGR 16.0%  maxDD -33.7%  Sharpe 0.86
+rule  trades   win  avg  ci_lo  ci_hi  med  pf    t  bars  worst  cagr10   dd10  sharpe10  neg_years  worst_year
+ SW8    3376 62.26 0.26  -0.13   0.64 0.85 1.2 3.58   4.0 -57.38    4.61 -24.11      0.46          1      -16.27
+long-term variants (repo portfolio model, next open), from 2019-01-01
+          cagr     dd  sharpe  sortino  c2022  dCAGR  dSharpe   dDD
+variant                                                            
+CUR      10.07 -28.95    0.64     0.82 -12.10   0.00     0.00  0.00
+X2        9.92 -23.67    0.66     0.89 -10.46  -0.14     0.02  5.29
+X3        9.09 -20.64    0.62     0.85 -10.40  -0.98    -0.02  8.31
+X4       10.20 -28.44    0.67     0.86 -10.09   0.13     0.02  0.51
+X5        9.94 -28.67    0.64     0.82 -10.17  -0.12    -0.01  0.28
+E1        9.46 -29.03    0.61     0.78  -8.88  -0.61    -0.03 -0.08
+X1       10.63 -22.20    0.69     0.92 -12.10   0.57     0.05  6.75
+10-slot use of the long-term signals, from 2019-01-01
+                       rule  cagr     dd  sharpe  sortino  cagr_p10  cagr_p90
+             P0 random pick  4.86 -36.27    0.36     0.50      3.59      6.49
+  P1 highest 6-month return  5.49 -43.68    0.39     0.54      5.49      5.49
+P2 random + fill free slots -0.15 -30.48    0.08     0.12     -1.27      0.41
+
+===== U4: 310 stocks, 2019-01-01 .. 2026-11-25   SPY: CAGR 16.0%  maxDD -33.7%  Sharpe 0.86
+rule  trades   win  avg  ci_lo  ci_hi  med   pf   t  bars  worst  cagr10   dd10  sharpe10  neg_years  worst_year
+ SW8    2411 62.84 0.34  -0.19   0.79 0.96 1.23 3.3   4.0 -49.65    2.88 -26.01      0.29          3      -12.78
+long-term variants (repo portfolio model, next open), from 2019-01-01
+          cagr     dd  sharpe  sortino  c2022  dCAGR  dSharpe   dDD
+variant                                                            
+CUR      13.85 -33.19    0.77     0.95 -16.40   0.00     0.00  0.00
+X2       12.27 -31.06    0.74     0.93 -17.83  -1.58    -0.03  2.14
+X3       11.13 -30.13    0.68     0.82 -19.33  -2.72    -0.09  3.06
+X4       14.51 -23.62    0.85     1.12 -13.76   0.66     0.08  9.57
+X5       13.19 -34.48    0.74     0.89 -17.41  -0.67    -0.03 -1.29
+E1       13.17 -32.33    0.74     0.91 -18.62  -0.68    -0.03  0.87
+X1       14.69 -25.45    0.82     1.06 -16.40   0.84     0.06  7.75
+10-slot use of the long-term signals, from 2019-01-01
+                       rule  cagr     dd  sharpe  sortino  cagr_p10  cagr_p90
+             P0 random pick  9.30 -37.37    0.57     0.76      8.35      9.81
+  P1 highest 6-month return  7.82 -35.92    0.49     0.65      7.82      7.82
+P2 random + fill free slots 17.37 -30.99    0.82     1.08     16.47     18.08

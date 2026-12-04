@@ -1,0 +1,44 @@
+
+===== U40: 40 stocks, 2019-01-01 .. 2026-11-25   SPY: CAGR 16.0%  maxDD -33.7%  Sharpe 0.86
+variant  legs   win   avg   med  lose10  worst  pool_cagr  pool_dd  pool_sh  s10_cagr  s10_dd  s10_sh
+    CUR   209 45.45 19.59 -2.09   10.53 -20.58      20.84   -20.27     1.15     18.08  -19.27     1.0
+Z1 volatility sizing 209 45.45 19.59 -2.09 10.53 -20.58 NaN NaN NaN 15.28 -18.53 0.99
+
+difference to CUR
+                      d_pool_cagr  d_pool_sh  d_s10_cagr  d_s10_dd  d_s10_sh  d_lose10
+variant                                                                               
+CUR                           0.0        0.0         0.0      0.00      0.00       0.0
+Z1 volatility sizing          NaN        NaN        -2.8      0.74     -0.01       0.0
+
+===== U330: 330 stocks, 2019-01-01 .. 2026-11-25   SPY: CAGR 16.0%  maxDD -33.7%  Sharpe 0.86
+variant  legs   win  avg   med  lose10  worst  pool_cagr  pool_dd  pool_sh  s10_cagr  s10_dd  s10_sh
+    CUR  1102 29.85 2.41 -5.39   19.06 -24.81       8.62   -26.82     0.57     10.24  -35.43    0.59
+Z1 volatility sizing 1102 29.85 2.41 -5.39 19.06 -24.81 NaN NaN NaN 6.39 -27.34 0.49
+
+difference to CUR
+                      d_pool_cagr  d_pool_sh  d_s10_cagr  d_s10_dd  d_s10_sh  d_lose10
+variant                                                                               
+CUR                           0.0        0.0        0.00      0.00      0.00       0.0
+Z1 volatility sizing          NaN        NaN       -3.85      8.09     -0.09       0.0
+
+===== U3: 444 stocks, 2019-01-01 .. 2026-11-25   SPY: CAGR 16.0%  maxDD -33.7%  Sharpe 0.86
+variant  legs   win  avg   med  lose10  worst  pool_cagr  pool_dd  pool_sh  s10_cagr  s10_dd  s10_sh
+    CUR  1566 31.74 3.33 -5.74   20.43 -32.95      10.07   -28.95     0.64      5.55  -37.32     0.4
+Z1 volatility sizing 1566 31.74 3.33 -5.74 20.43 -32.95 NaN NaN NaN 4.0 -29.81 0.36
+
+difference to CUR
+                      d_pool_cagr  d_pool_sh  d_s10_cagr  d_s10_dd  d_s10_sh  d_lose10
+variant                                                                               
+CUR                           0.0        0.0        0.00      0.00      0.00       0.0
+Z1 volatility sizing          NaN        NaN       -1.55      7.51     -0.04       0.0
+
+===== U4: 310 stocks, 2019-01-01 .. 2026-11-25   SPY: CAGR 16.0%  maxDD -33.7%  Sharpe 0.86
+variant  legs   win  avg   med  lose10  worst  pool_cagr  pool_dd  pool_sh  s10_cagr  s10_dd  s10_sh
+    CUR  1243 33.63 7.12 -5.57    24.3 -47.31      13.85   -33.19     0.77      8.96   -36.6    0.55
+Z1 volatility sizing 1243 33.63 7.12 -5.57 24.3 -47.31 NaN NaN NaN 6.84 -27.01 0.56
+
+difference to CUR
+                      d_pool_cagr  d_pool_sh  d_s10_cagr  d_s10_dd  d_s10_sh  d_lose10
+variant                                                                               
+CUR                           0.0        0.0        0.00      0.00      0.00       0.0
+Z1 volatility sizing          NaN        NaN       -2.11      9.59      0.01       0.0

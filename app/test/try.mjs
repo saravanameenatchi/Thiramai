@@ -1,0 +1,12 @@
+import { analyze } from '../lib/analyze.js';
+const sym = process.argv[2] || 'AAPL';
+const t0 = Date.now();
+const r = await analyze(sym);
+console.log(sym, 'ms', Date.now() - t0, 'bars', r.bars.length, 'events', r.events.length);
+console.log(r.meta);
+console.log('NOW:', r.now.key, '|', r.now.dontOwn.slice(0, 120));
+console.log('own:', r.now.own.slice(0, 160));
+console.log('watch:', r.now.watchText.slice(0, 200));
+console.log(r.table.filter(x => !x.full).map(x => x.label.padEnd(18) + ' ' + x.value.slice(0, 90)).join('\n'));
+console.log('warnings', r.warnings);
+console.log('last 8 events', r.events.slice(-8).map(e => e.date + ' ' + e.text).join(' | '));

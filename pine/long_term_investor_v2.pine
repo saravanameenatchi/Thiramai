@@ -1,0 +1,1097 @@
+//@version=6
+indicator("Long-Term Investor Dashboard v2", shorttitle = "LTI v2", overlay = true, max_bars_back = 600, max_labels_count = 500, max_lines_count = 100, max_boxes_count = 100)
+
+// Use on the DAILY timeframe, US stocks.
+// Flow:  WATCH -> SETUP ARMED (quality + trend + market regime OK)
+//        -> wait for PULLBACK (RSI(2) / RSI(4) / 7-day low) -> BUY on a weak-close bar (IBS)
+//        -> HOLD with ratcheting ATR trailing stop -> EXIT on stop / buffered 200-SMA break / score collapse.
+// Research notes and sources: docs/RESEARCH.md
+
+// ───────────── Inputs ─────────────
+grpM = "Engine mode (Round 42 blind 495-stock validated)"
+engineMode = input.string("Weinstein + VCP + Wyckoff", "Signal engine", options = ["Weinstein + VCP + Wyckoff", "Supertrend + Wyckoff", "Classic 8787"], group = grpM, tooltip = "Round 41-42 (973 total stocks: 478 U478 + 495 blind fresh stocks, 0% overlap): Weinstein Stage 2 + Minervini VCP + Wyckoff Veto beat SPY on U478 (15.31% vs 14.59%) and nearly doubled Classic 8787 on blind fresh stocks (12.25% vs 6.28%, SPA p=0.044, PBO=0.196).", display = display.none)
+
+grpS = "Quality score"
+entryThr = input.float(0.50, "Setup needs score >=", minval = 0.1, maxval = 1, step = 0.05, group = grpS, tooltip = "Default 50% (Round 42 blind-validated with Weinstein Stage 2 + VCP + Wyckoff). Set to 0.65 for Classic 8787.", display = display.none)
+avoidThr = input.float(0.40, "Stay away / exit when score <", minval = 0.1, maxval = 1, step = 0.05, group = grpS, display = display.none)
+useLeader = input.bool(true, "Also allow momentum leaders", group = grpS, tooltip = "Growth leaders (e.g. TSM, NVDA) fail the value checks (earnings / FCF yield > 4%), asset growth and low-volatility checks, so their total score stays near 50%. Value and momentum are negatively correlated (Asness, Moskowitz & Pedersen 2013), so requiring both filters out the strongest trends. With this on, a stock can also set up when: 12-1 month momentum beats SPY, close is within the % below of its 52-week high, and the CORE quality checks (profitability, cash flow, share count, safety, revenue growth, Piotroski) score at least 50%.", display = display.none)
+leaderNear = input.float(10, "Momentum leader: within % of 52-week high", minval = 1, maxval = 30, step = 1, group = grpS, display = display.none)
+leaderStay = input.float(10, "Momentum leader: stay valid while armed / buying within %", minval = 1, maxval = 40, step = 1, group = grpS, tooltip = "Once a SETUP is armed (and for BUY / ADD), the momentum-leader route stays valid down to this % below the 52-week high, so the pullback that triggers the BUY does not cancel the setup. A new SETUP still needs the stricter \"within %\" above. The effective zone is the larger of the two numbers, so 10 (default) = same as before. CAKE Nov 2026: pullback triggers were 10-15% under the high and cancelled the setup. Round 25 backtests: 15 / 20 were roughly neutral overall (not adopted), so this is your setting.", display = display.none)
+useLowData = input.bool(true, "Low data (< 6 of 12 business points): price rules decide", group = grpS, tooltip = "When fewer than 6 of the 12 business points have data (ETFs, some foreign listings, new listings, years before the first annual report), the score rests on too few checks. Then the quality gate, the quality cancel and the SCORE exit are skipped and the price rules alone decide. Round 8 test (2012-2026): +0.0 / -0.0 / +0.2 pts CAGR vs off on the 40 / 330 / 444-stock sets, passed the adoption rule.", display = display.none)
+idxMode = input.string("Auto (ETFs)", "Index mode: 10-month average rule", options = ["Auto (ETFs)", "On", "Off"], group = grpS, tooltip = "For index and sector ETFs (and index charts) the stock rules sell dips that recover and buy back late (round 11/14: they beat buy & hold on 0 of 15 ETFs). Index mode replaces them with the Faber rule: at each month-end close, BUY (full) if the close is above the 10-month average of month-end closes, SELL if it is below. Nothing happens between month-ends: no stops, quality gate, regime, Wyckoff or pullback rules. Round 14 (34 ETFs, 2008-2026): vs the stock rules +2.5 / +1.6 pts a year (median) and a better Sharpe ratio on both sets. Plain buy & hold still earned more (about +2.5 pts a year) but fell up to -52% / -61% vs -31% / -35%. Auto = on when TradingView lists the symbol as a fund/ETF or an index.", display = display.none)
+
+grpR = "Market regime (SPY vs 200 SMA)"
+useRegime = input.bool(true, "Block new buys when regime is off", group = grpR, display = display.none)
+regBuf    = input.float(2.0, "Regime off: % below SPY 200 SMA", minval = 0, step = 0.5, group = grpR, display = display.none)
+regDays   = input.int(3, "...for N consecutive closes", minval = 1, group = grpR, display = display.none)
+useFTD    = input.bool(true, "Regime back ON early on a follow-through day", group = grpR, tooltip = "O'Neil follow-through day on SPY: after SPY closes the % below under its 252-day closing high, day 1 = the first up close after the lowest close; from day N on, a close up at least the % below on higher volume than the day before turns the regime ON before SPY is back above its 200 SMA. It turns OFF again on a close below that rally low. Round 12 (1,124 stocks, 2012-2026): with the month-end trend exit, +1.0 to +2.4 pts a year on all 4 stock sets (e.g. 2025: regime ON on 22 Apr instead of late May). Nearby settings gave the same result.", display = display.none)
+ftdCorr   = input.float(7.0, "Follow-through: SPY at least % below its 1-year closing high", minval = 1, step = 0.5, group = grpR, display = display.none)
+ftdGain   = input.float(1.25, "Follow-through: up-day gain % (on higher volume)", minval = 0.1, step = 0.05, group = grpR, display = display.none)
+ftdDay    = input.int(4, "Follow-through: earliest rally day", minval = 1, group = grpR, display = display.none)
+useRisk   = input.bool(true, "RISK OFF / ON markers: SPY 21-day volatility above", inline = "rk", group = grpR, tooltip = "Market-stress warning. RISK OFF appears while you hold a model position and SPY's 21-day volatility (yearly) rises above this %; RISK ON when it falls back. About 4% of days, 8 episodes since 2008 (Sep 2008, early 2009, Aug 2011, Mar 2020, Apr 2025). Evidence is mixed (independent audit, Dec 2026, next-open fills): going to cash between RISK OFF and RISK ON helped a lot in 2008-09, and since 2012 it helped the hold-every-signal portfolio on the four older stock sets (+0.3 to +0.5 pts a year, worst drawdown 0 to 8 pts smaller) but not on 1,286 fresh stocks (-0.9 pts a year). In a 10-position portfolio since 2012 it COST 0.2 to 2.1 pts a year on all five stock sets and did not reduce the worst drawdown: the buy-back is often above the sale. So: no NEW positions during RISK OFF; selling what you hold is your choice. The stop / trend / score SELL rules do not change.", display = display.none)
+riskThr   = input.float(35, "%", minval = 15, maxval = 80, step = 1, inline = "rk", group = grpR, display = display.none)
+riskAct   = input.bool(false, "Show RISK OFF as SELL and RISK ON as BUY back", group = grpR, tooltip = "Off (default): information markers only. On: RISK OFF is shown as a SELL and RISK ON as a BUY back, the alerts say so, and the backtest (strategy) version trades it; a BUY that comes during RISK OFF waits for RISK ON. Not the default because the Dec 2026 audit found mixed evidence (see the tooltip above).", display = display.none)
+
+grpP = "Pullback entry"
+rsi2Lvl   = input.float(10, "RSI(2) <=", minval = 1, maxval = 50, group = grpP, display = display.none)
+rsi4Lvl   = input.float(25, "RSI(4) <", minval = 1, maxval = 50, group = grpP, display = display.none)
+useD7     = input.bool(true, "Close at lowest close of 7 bars", group = grpP, display = display.none)
+ibsMax    = input.float(0.25, "Trigger bar IBS <= (weak close)", minval = 0.05, maxval = 1, step = 0.05, group = grpP, display = display.none)
+gapSkip   = input.float(5.0, "Skip triggers on gap bars > %", minval = 1, step = 0.5, group = grpP, tooltip = "Usually earnings gaps. Do not buy into them blindly.", display = display.none)
+maxWait   = input.int(10, "Max bars to wait after SETUP", minval = 1, group = grpP, display = display.none)
+useVcp    = input.bool(true, "Minervini VCP breakout (ATR10 < 0.85x ATR50, 10d high, vol > 1.2x)", group = grpP, tooltip = "While SETUP is armed in Wyckoff Markup, a volatility-contraction breakout above the 10-bar high on >1.2x volume fires BUY immediately without waiting for a red-day dip.", display = display.none)
+useAvwap  = input.bool(false, "Brian Shannon AVWAP filter (close > 52w-low Anchored VWAP)", group = grpP, tooltip = "Optional causal VWAP anchored to the 252-bar lowest low.", display = display.none)
+useBrk    = input.bool(false, "Breakout entry: new 52-week high on heavy volume", group = grpP, tooltip = "Strong stocks often never pull back. When the setup passes and the close is above the prior 52-week high on volume above the multiple below, BUY without waiting for a dip (also counts as an ADD). Off by default: it helped slightly on 40 large caps but did not help across 330 stocks in 11 sectors, and it bought failed breakouts in 2008-09.", display = display.none)
+brkVol    = input.float(2.0, "Breakout: volume x 50-bar average", minval = 1, step = 0.1, group = grpP, display = display.none)
+timeoutAct = input.string("Buy full", "When the wait times out", options = ["Buy full", "Buy starter", "Keep waiting", "Cancel"], group = grpP, tooltip = "Round 41-42: buying a full position after 10 bars (instead of half after 20 bars) eliminated opportunity-cost lag in Stage 2 turns.", display = display.none)
+
+grpX = "Exits"
+atrLen     = input.int(20, "ATR length", minval = 5, group = grpX, display = display.none)
+initMult   = input.float(4.5, "Initial stop: ATR x", minval = 0.5, step = 0.5, group = grpX, display = display.none)
+maxInitPct = input.float(18.0, "Initial stop: max % below entry", minval = 2, step = 1, group = grpX, display = display.none)
+trailMult  = input.float(10.0, "Trailing stop: ATR x below highest close", minval = 1, step = 0.5, group = grpX, tooltip = "Backtest, 330 US stocks in 11 sectors plus 40 large caps, 2008-2026 (portfolio of all signals): 10 x ATR beat 5 x ATR on return and Sharpe in both samples. Tighter stops cut the big winners short.", display = display.none)
+useWyTrail = input.bool(false, "Tighten trailing stop in Wyckoff Distribution / Markdown", group = grpX, tooltip = "Optional drawdown dial (OFF by default): when Wyckoff enters Distribution or Markdown while holding, tighten trailing stop from 10 x ATR to 5 x ATR. Cuts >=10% losses but exits big winners earlier in strong uptrends.", display = display.none)
+wyTrailMult = input.float(5.0, "  Distribution / Markdown trail: ATR x", minval = 1, step = 0.5, group = grpX, display = display.none)
+trendBuf   = input.float(2.0, "Trend exit: close % below 200 SMA", minval = 0, step = 0.5, group = grpX, display = display.none)
+trendDays  = input.int(2, "...or N consecutive closes below 200 SMA", minval = 1, group = grpX, tooltip = "Default 2 (round 4). Round 10 (1,124 stocks, 2012-2026): 5 closes was slightly better on 3 of 4 stock sets (+0.1 to +0.3 pts a year, same or smaller drawdown) and slightly worse on one (-0.06 pts), so within noise. 5 = more patience with shallow dips just under the SMA 200; the 2% buffer still sells on deeper breaks.", display = display.none)
+trendME    = input.bool(true, "Trend exit: check only on the last trading day of the month", group = grpX, tooltip = "On: the SMA 200 trend exit (the 2% / N-closes rule above) is checked only at the month-end close, so a dip under the SMA 200 in the middle of a month that recovers by month-end no longer sells. The stop (initial and trailing) still works every day. Month-end rules beat daily rules in published tests because they trade less on false alarms (Clare, Seaton, Smith & Thomas 2013). Round 12 (1,124 stocks, 2012-2026): +0.5 to +2.0 pts a year on all 4 stock sets; checking every Friday instead was weaker. Off = check every day (before round 12).", display = display.none)
+exitOnScore = input.bool(true, "Exit when quality falls below stay-away level", group = grpX, display = display.none)
+scoreBasis  = input.string("Core quality", "...quality measure for that exit", options = ["Core quality", "Total score"], group = grpX, tooltip = "Core quality = business checks only (profitability, cash flow, share count, safety, revenue growth, Piotroski). It does NOT move with the share price. Total score also contains price checks (momentum, valuation yields, volatility) that drop in every pullback; with it, NVDA was sold on 28 Jul 2026 and bought back 22 days later 10% higher. Price weakness is already handled by the stop and the SMA 200 exit.", display = display.none)
+scoreDays   = input.int(5, "...and only after N closes in a row below it", minval = 1, group = grpX, tooltip = "Filters one-off dips (e.g. a quarterly report update or a single bad day). 5 = one trading week.", display = display.none)
+
+grpW = "Wyckoff phase (accumulation / markup / distribution / markdown)"
+useWyck   = input.bool(true, "AVOID: block buys and adds in Distribution and Markdown", group = grpW, display = display.none)
+useWyConf = input.bool(false, "Wyckoff VSA confluence: no-supply dip, climax cooldown, stepping-stone ½ & safe ADD", group = grpW, tooltip = "Round 38 optional rules (OFF by default after Round 39 audit showed stepping-stone re-anchoring whipsaws and lower K=10 TEST returns).", display = display.none)
+showWyck  = input.bool(true, "Show phase ribbon, phase names, range box and events", group = grpW, display = display.none)
+wyLen    = input.int(40, "Trading-range lookback (bars)", minval = 10, maxval = 200, group = grpW, display = display.none)
+wyVol    = input.float(1.5, "Breakout volume x 50-bar average", minval = 1, step = 0.1, group = grpW, tooltip = "Sign of strength (break above an accumulation range) or sign of weakness (break below a distribution range) needs this much volume.", display = display.none)
+wyDnUp   = input.float(1.3, "Distribution: 20-bar down-volume / up-volume >", minval = 1, step = 0.1, group = grpW, tooltip = "After a 52-week high, a drop below the 50 SMA on heavier selling than buying volume marks Distribution.", display = display.none)
+
+useEarly = input.bool(false, "Show EARLY BUY ⅓ (bottom confirmed after a Selling Climax)", group = grpW, tooltip = "Markdown ends (close back above the 50 SMA) within N bars of an SC?. Backtest, 40 large US stocks 2006-2026: 78% up after 12 months, median +17.5%, vs 69% / +15% buying on the SC? day itself (41% of those fell another 20%+ first). A small starter only; it does not change the main BUY/SELL logic. Off by default: the starter stop is wide (median ~25% below entry). Never shown while the quality score is in the stay-away zone (core < 40%).", display = display.none)
+earlyWin = input.int(250, "EARLY BUY: SC? must be within N bars", minval = 20, group = grpW, display = display.none)
+baseLen  = input.int(120, "EARLY BUY stop: lowest low of last N bars", minval = 20, maxval = 500, group = grpW, display = display.none)
+
+grpM = "Symbols"
+spySym = input.symbol("AMEX:SPY", "Benchmark", group = grpM, display = display.none)
+vixSym = input.symbol("CBOE:VIX", "Volatility index", group = grpM, display = display.none)
+pcrSym = input.symbol("USI:PCCE", "Equity put/call ratio", group = grpM, display = display.none)
+
+grpT = "Display"
+tblMode  = input.string("Compact", "Dashboard table", options = ["Off", "Compact", "Full"], group = grpT, tooltip = "Off hides the table. Compact = what to do now + key checks. Full = every score component.", display = display.none)
+tblPos   = input.string("Top right", "Table position", options = ["Top right", "Bottom right", "Top left", "Bottom left"], group = grpT, display = display.none)
+planMode = input.string("Off", "NOW label on the chart", options = ["Off", "Compact", "Full"], group = grpT, tooltip = "Off = the plan is in the table (hover the NOW cell for the full plan). Compact = one short line next to the last candle; hover it for the full plan. Full = the whole plan as text (can cover the table).", display = display.none)
+tblSize  = input.string("Small", "Table text size", options = ["Tiny", "Small", "Normal"], group = grpT, display = display.none)
+wrapW    = input.int(42, "Wrap table text after N characters", minval = 20, maxval = 120, group = grpT, tooltip = "Keeps the table narrow. Hover a cell to see its full text.", display = display.none)
+showLnLbl = input.bool(true, "Name the lines (SMA 50, SMA 200, stop)", group = grpT, display = display.none)
+showSize  = input.bool(true, "Show suggested size on BUY / BUY ½ / ADD", group = grpT, tooltip = "Information only: the BUY / SELL rules do not change. Suggested size = a normal position x min(1, 2% / ATR%), where ATR% = the 20-day average daily range as a % of the price. A stock that moves 4% a day gets half a position, so a bad trade costs about the same as in a calm stock. Round 29 test (10-position portfolio, 2019-2026, four stock sets): the worst fall was 1 to 10 pts smaller (e.g. -27% instead of -37%), but the yearly return was 1.6 to 3.9 pts LOWER. On 1,286 fresh stocks 2012-2026: worst fall -28% instead of -44%, return 1.2 pts lower. It lowers risk; it does not raise return. Also warns when the price is under $5 or the 50-day average trading value is under $5M a day: the tests excluded such stocks.", display = display.none)
+showWatch = input.bool(true, "Show WATCH level (next buy trigger + volume needed)", group = grpT, tooltip = "A dashed line at the price that would fire the NEXT buy-type signal, with the volume to look for. It is drawn ahead of the last candle and updates every day.", display = display.none)
+ebVolLo   = input.float(0.7, "EARLY BUY volume: best band from x avg", minval = 0, step = 0.1, group = grpT, tooltip = "Test, 814 US stocks 2008-2026 (1,800+ EARLY BUY events): reclaim days on 0.7-2x the 50-day average volume were up after 12 months 65% of the time (median +13%). Below 0.7x: 63% / +11%. A spike of 2x or more: only 54-57% / +4-7% (news gaps that often fade). Pullback BUY / ADD results did NOT depend on volume.", display = display.none)
+ebVolHi   = input.float(2.0, "...to x avg", minval = 0.5, step = 0.1, group = grpT, display = display.none)
+
+grpG = "Unfilled gaps"
+showGaps  = input.bool(true, "Show unfilled price gaps", group = grpG, display = display.none)
+gapMinPct = input.float(1.0, "Minimum gap size %", minval = 0.1, step = 0.1, group = grpG, display = display.none)
+gapMax    = input.int(8, "Max gaps shown", minval = 1, maxval = 40, group = grpG, display = display.none)
+gapFar    = input.float(25, "Drop gaps farther than % from price", minval = 5, step = 5, group = grpG, tooltip = "Very old gaps far from price squash the chart scale and are not useful levels.", display = display.none)
+
+grpSR = "Support / resistance"
+showSR  = input.bool(true, "Show support / resistance levels", group = grpSR, display = display.none)
+srLen   = input.int(10, "Pivot strength (bars each side)", minval = 3, maxval = 50, group = grpSR, display = display.none)
+srCount = input.int(3, "Levels above and below price", minval = 1, maxval = 6, group = grpSR, display = display.none)
+srMerge = input.float(1.5, "Merge levels closer than %", minval = 0.1, step = 0.1, group = grpSR, display = display.none)
+
+// ───────────── Helpers ─────────────
+// Current and previous distinct value of a stepped (annual) fundamental series
+f_track(float x) =>
+    var float cur = na
+    var float prev = na
+    if not na(x) and (na(cur) or x != cur)
+        prev := cur
+        cur := x
+    [cur, prev]
+
+f_p(bool c, int w) => c ? w : 0
+f_m(bool avail, int w) => avail ? w : 0
+f_pct(float x) => na(x) ? "n/a" : str.tostring(x * 100, "#.#") + "%"
+f_num(float x) => na(x) ? "n/a" : str.tostring(x, "#.##")
+
+// ───────────── Fundamentals (annual) ─────────────
+gp     = request.financial(syminfo.tickerid, "GROSS_PROFIT",                "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+assets = request.financial(syminfo.tickerid, "TOTAL_ASSETS",                "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+fcf    = request.financial(syminfo.tickerid, "FREE_CASH_FLOW",              "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+cfo    = request.financial(syminfo.tickerid, "CASH_F_OPERATING_ACTIVITIES", "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+ni     = request.financial(syminfo.tickerid, "NET_INCOME",                  "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+shares = request.financial(syminfo.tickerid, "DILUTED_SHARES_OUTSTANDING",  "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+eps    = request.financial(syminfo.tickerid, "EARNINGS_PER_SHARE_DILUTED",  "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+rev    = request.financial(syminfo.tickerid, "TOTAL_REVENUE",               "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+altZ   = request.financial(syminfo.tickerid, "ALTMAN_Z_SCORE",              "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+fScore = request.financial(syminfo.tickerid, "PIOTROSKI_F_SCORE",           "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+de     = request.financial(syminfo.tickerid, "DEBT_TO_EQUITY",              "FY", ignore_invalid_symbol = true, currency = syminfo.currency)
+
+[shC, shP]   = f_track(shares)
+[taC, taP]   = f_track(assets)
+[revC, revP] = f_track(rev)
+
+gpa    = assets > 0 ? gp / assets : na                  // Novy-Marx gross profitability
+shChg  = shP > 0 ? shC / shP : na                       // net share issuance (buybacks good)
+agr    = taP > 0 ? taC / taP - 1 : na                   // asset growth (low is good)
+revG   = revP > 0 ? revC / revP - 1 : na
+ey     = na(eps) ? na : eps / close                     // earnings yield
+mcap   = shares * close
+fcfy   = mcap > 0 ? fcf / mcap : na                     // free-cash-flow yield
+safeAv = not na(altZ) or not na(de)
+safeOk = not na(altZ) ? altZ > 1.8 : de >= 0 and de < 1.5
+
+// Points (pN) and maximum available points (mN, counted only when the data exists)
+p1 = not na(gpa) ? (gpa > 0.30 ? 2 : gpa > 0.20 ? 1 : 0) : 0
+m1 = f_m(not na(gpa), 2)
+p2 = f_p(fcf > 0, 1) + f_p(cfo > ni, 1)
+m2 = f_m(not na(fcf), 1) + f_m(not na(cfo) and not na(ni), 1)
+p3 = not na(shChg) ? (shChg <= 0.98 ? 2 : shChg <= 1.0 ? 1 : 0) : 0
+m3 = f_m(not na(shChg), 2)
+p4 = f_p(agr < 0.20, 1)
+m4 = f_m(not na(agr), 1)
+p5 = f_p(ey > 0.04, 1) + f_p(fcfy > 0.04, 1)
+m5 = f_m(not na(ey), 1) + f_m(not na(fcfy), 1)
+p6 = f_p(safeAv and safeOk, 1)
+m6 = f_m(safeAv, 1)
+p7 = f_p(revG > 0.05, 1)
+m7 = f_m(not na(revG), 1)
+p8 = f_p(fScore >= 7, 1)
+m8 = f_m(not na(fScore), 1)
+fundPts = p1 + p2 + p3 + p4 + p5 + p6 + p7 + p8
+fundMax = m1 + m2 + m3 + m4 + m5 + m6 + m7 + m8
+
+// ───────────── Price factors ─────────────
+sma50  = ta.sma(close, 50)
+sma200 = ta.sma(close, 200)
+hi52   = ta.highest(high, 252)
+atr    = ta.atr(atrLen)
+
+[spyC, spyS, spyMom, spyVol] = request.security(spySym, "D", [close, ta.sma(close, 200), close[21] / close[252] - 1, ta.stdev(close / close[1] - 1, 252)], ignore_invalid_symbol = true)
+[spyC1, spyV, spyV1, spyHi] = request.security(spySym, "D", [close[1], volume, volume[1], ta.highest(close, 252)], ignore_invalid_symbol = true)
+spyRv = request.security(spySym, "D", ta.stdev(close / close[1] - 1, 21, false) * math.sqrt(252), ignore_invalid_symbol = true)   // 21-day realised vol, sample st.dev (as the backtest)
+
+mom121 = close[21] / close[252] - 1                     // 12-1 month momentum
+vol    = ta.stdev(close / close[1] - 1, 252)
+momOk  = na(spyMom) ? mom121 > 0 : mom121 > spyMom
+
+q1 = f_p(momOk, 2)
+n1 = f_m(not na(mom121), 2)
+q2 = f_p(close > sma200, 1)
+n2 = f_m(not na(sma200), 1)
+q3 = f_p(vol < spyVol * 1.5, 1)
+n3 = f_m(not na(vol) and not na(spyVol), 1)
+pricePts = q1 + q2 + q3
+priceMax = n1 + n2 + n3
+
+totalPts = fundPts + pricePts
+totalMax = fundMax + priceMax
+score    = totalMax > 0 ? float(totalPts) / totalMax : na
+
+// Core quality = profitability, cash flow, share count, safety, revenue growth, Piotroski (no value, asset growth or price checks)
+corePts   = p1 + p2 + p3 + p6 + p7 + p8
+coreMax   = m1 + m2 + m3 + m6 + m7 + m8
+coreScore = coreMax > 0 ? float(corePts) / coreMax : na
+leaderOk  = useLeader and momOk and not na(mom121) and close >= hi52 * (1 - leaderNear / 100) and coreScore >= 0.5
+lowData   = useLowData and fundMax < 6
+qualOk    = lowData or score >= entryThr or leaderOk
+leaderHold = useLeader and momOk and not na(mom121) and close >= hi52 * (1 - math.max(leaderNear, leaderStay) / 100) and coreScore >= 0.5
+qualHold  = lowData or score >= entryThr or leaderHold   // used once armed (cancel check) and for BUY / ADD; SETUP uses qualOk
+exitQ     = scoreBasis == "Core quality" and not na(coreScore) ? coreScore : score
+qBad      = not lowData and exitQ < avoidThr   // stay-away level (also blocks a new SETUP, so SETUP / cancel cannot alternate)
+
+// ───────────── Market regime (SPY > 200 SMA with hysteresis) ─────────────
+var bool regimeOn = true
+var int regBelow = 0
+if not na(spyC) and not na(spyS)
+    regBelow := spyC < spyS * (1 - regBuf / 100) ? regBelow + 1 : 0
+    if regBelow >= regDays
+        regimeOn := false
+    else if spyC > spyS
+        regimeOn := true
+// Follow-through day (round 12): regime may turn ON before SPY is back above its 200 SMA
+var bool  ftdOn  = false
+var float ftdLow = na
+var int   ftdD   = -1
+var bool  inCorr = false
+var int   ftdTime = na
+if useFTD and not na(spyC) and not na(spyHi) and not na(spyC1)
+    if spyC <= spyHi * (1 - ftdCorr / 100)
+        inCorr := true
+    if inCorr
+        if na(ftdLow) or spyC < ftdLow
+            ftdLow := spyC
+            ftdD   := 0
+            ftdOn  := false
+        else if ftdD >= 0
+            if ftdD == 0 and spyC > spyC1
+                ftdD := 1
+            else if ftdD >= 1
+                ftdD += 1
+            if ftdD >= ftdDay and spyC / spyC1 - 1 >= ftdGain / 100 and spyV > spyV1 and not ftdOn
+                ftdOn   := true
+                ftdTime := time
+    if spyC >= spyHi
+        inCorr := false
+        ftdLow := na
+        ftdD   := -1
+        ftdOn  := false
+regimeLive = regimeOn or (useFTD and ftdOn)
+regimeOk = not useRegime or regimeLive
+
+// ───────────── Stock trend template, Weinstein Stage 2 & Supertrend ─────────────
+isWeinMode  = engineMode == "Weinstein + VCP + Wyckoff"
+isSuperMode = engineMode == "Supertrend + Wyckoff"
+isClassic   = engineMode == "Classic 8787"
+sma150   = ta.sma(close, 150)
+lo52     = ta.lowest(low, 252)
+rsLine   = not na(spyC) and spyC > 0 ? close / spyC : na
+rsSma50  = ta.sma(rsLine, 50)
+rsUp     = not na(rsLine) and not na(rsSma50) and rsLine > rsSma50
+volStress = not na(spyRv) and spyRv > 0.35
+atr10    = ta.atr(10)
+atr50    = ta.atr(50)
+hi10p    = ta.highest(high, 10)[1]
+var float stUpB = na
+var float stLoB = na
+var int   stDir = 1
+var float stBand = na
+if not na(atr10)
+    mid = (high + low) / 2
+    bU  = mid + 4.0 * atr10
+    bL  = mid - 4.0 * atr10
+    stUpB := na(stUpB) or bU < stUpB or close[1] > stUpB ? bU : stUpB
+    stLoB := na(stLoB) or bL > stLoB or close[1] < stLoB ? bL : stLoB
+    if not na(stBand[1])
+        if stDir == -1 and close > stUpB
+            stDir := 1
+        else if stDir == 1 and close < stLoB
+            stDir := -1
+    stBand := stDir == 1 ? stLoB : stUpB
+classicTrendOk = close > sma200 and sma50 > sma200 and sma200 > sma200[20] and close >= hi52 * 0.75
+weinTurn = isWeinMode and not na(sma150) and close > sma150 and sma50 > sma150 and sma150 > sma150[20] and rsUp and close > sma200 and not volStress
+trendOk  = isSuperMode ? (not na(sma200) and close > sma200 and sma50 > sma200 and stDir == 1) : (classicTrendOk or weinTurn)
+
+// ───────────── Pullback zone and trigger ─────────────
+volAvg   = ta.sma(volume, 50)
+rsi2     = ta.rsi(close, 2)
+rsi4     = ta.rsi(close, 4)
+ibs      = high == low ? 0.5 : (close - low) / (high - low)
+d7       = close <= ta.lowest(close, 7)
+gapBar   = math.abs(open / close[1] - 1) > gapSkip / 100
+zone     = close > sma200 and (rsi2 <= rsi2Lvl or rsi4 < rsi4Lvl or (useD7 and d7))
+vsaKnife = useWyConf and not na(volAvg) and volAvg > 0 and volume > volAvg * 1.5 and close < close[1]
+// Causal Anchored VWAP from the 252-bar lowest low (Brian Shannon institutional cost basis)
+var int avAnc = 0
+var float avPV = 0.0
+var float avV = 0.0
+loOff = -ta.lowestbars(low, 252)
+if bar_index == 0 or low <= lo52 or bar_index - avAnc > 252
+    avAnc := bar_index - loOff
+    avPV := 0.0
+    avV := 0.0
+    for k = 0 to loOff
+        avPV += hlc3[k] * volume[k]
+        avV += volume[k]
+else
+    avPV += hlc3 * volume
+    avV += volume
+avwap    = avV > 0 ? avPV / avV : close
+avwapOk  = not useAvwap or (not na(avwap) and close > avwap)
+vcpTrig  = (useVcp and not isClassic) and not na(atr10) and not na(atr50) and atr10 < 0.85 * atr50 and close > hi10p and volume > volAvg * 1.2
+trigger  = ((zone and ibs <= ibsMax and not gapBar and not vsaKnife) or vcpTrig) and avwapOk
+d7Next   = ta.lowest(close, 6)        // a close at/below this next bar = lowest close of 7 bars
+
+// ───────────── Wyckoff phase (rule-based approximation of the four market phases) ─────────────
+// 1 ACCUMULATION: base after a decline (cause)      -> buys allowed only once Markup confirms
+// 2 MARKUP:       uptrend (effect)                  -> buys allowed
+// 3 DISTRIBUTION: top / range after an advance      -> AVOID, no buys or adds
+// 4 MARKDOWN:     downtrend (effect)                -> AVOID, no buys or adds
+brkUp  = useBrk and close > ta.highest(high, 252)[1] and volume > volAvg * brkVol
+rngHi  = ta.highest(high, wyLen)[1]
+rngLo  = ta.lowest(low, wyLen)[1]
+upVol  = math.sum(close > close[1] ? volume : 0, 20)
+dnVol  = math.sum(close < close[1] ? volume : 0, 20)
+bigVol = volume > volAvg * wyVol
+s200Up = sma200 > sma200[20]
+wyUp   = close > sma200 and sma50 > sma200 and s200Up
+wyDn   = close < sma200 and sma50 < sma200 and not s200Up
+bsHi   = ta.barssince(high >= hi52)
+nearTop = not na(bsHi) and bsHi <= 120
+
+var int wy = 0
+string wyEvt = ""
+wyPrev = wy
+if not na(sma200)
+    if wy == 0
+        wy := wyUp ? 2 : wyDn ? 4 : close > (hi52 + lo52) / 2 ? 3 : 1
+    else if wy == 1
+        if close > rngHi and bigVol and close > sma200
+            wy := 2
+            wyEvt := "SOS"
+        else if wyUp
+            wy := 2
+        else if wyDn and close < rngLo
+            wy := 4
+    else if wy == 2
+        if wyDn
+            wy := 4
+        else if close < sma200 or (close < sma50 and dnVol > upVol * wyDnUp and nearTop)
+            wy := 3
+    else if wy == 3
+        if close < rngLo and bigVol
+            wy := 4
+            wyEvt := "SOW"
+        else if wyDn
+            wy := 4
+        else if wyUp and close > rngHi and (not useWyConf or upVol >= dnVol)
+            wy := 2
+    else if wy == 4
+        if not wyDn and close > sma50
+            wy := wyUp ? 2 : 1   // round 24 fix: if the uptrend is already back, go straight to Markup (no 1-bar Accumulation)
+wyChg   = wy != wyPrev and wyPrev != 0
+wyBlock = useWyck and (wy == 3 or wy == 4)
+spring  = wy == 1 and low < rngLo and close > rngLo
+upthr   = wy == 3 and high > rngHi and close < rngHi
+sellClx = wy == 4 and volume > volAvg * 2.5 and low <= lo52
+buyClx  = wy == 2 and volume > volAvg * 2.5 and high >= hi52
+var int   clxBar = na
+var float clxHi  = na
+if useWyConf and ((buyClx and ibs < 0.5) or upthr)
+    clxBar := bar_index
+    clxHi  := high
+if not na(clxBar) and close > clxHi
+    clxBar := na
+    clxHi  := na
+clxBlock = useWyConf and not na(clxBar) and bar_index - clxBar <= 15
+var int lastSC = na
+var int scTime = na
+if sellClx
+    lastSC := bar_index
+    scTime := time
+scRecent  = not na(lastSC) and bar_index - lastSC <= earlyWin
+baseLo    = ta.lowest(low, baseLen)
+earlyBuy  = useEarly and wyChg and (wy == 1 or wy == 2) and wyPrev == 4 and scRecent and not qBad   // never in the quality stay-away zone (same as the NOW panel)
+earlyZone = useEarly and wy == 1 and scRecent and close > baseLo
+
+f_wy(int w) =>
+    switch w
+        1 => "ACCUMULATION"
+        2 => "MARKUP"
+        3 => "DISTRIBUTION"
+        4 => "MARKDOWN"
+        => "unknown"
+// One unique colour (and icon) per indication. Wyckoff ribbon uses the same phase colours.
+C_SELL   = #D50000   // 🔴 SELL
+C_CANCEL = #616161   // ✖ setup cancelled
+C_UT     = #FFC400   // ⚠ Upthrust
+C_SOW    = #4E342E   // 🔻 Sign of Weakness
+C_BC     = #8E24AA   // 🟣 Buying Climax?
+C_BUY    = #00C853   // 🟢 BUY
+C_HALF   = #AEEA00   // ◐ BUY ½
+C_ADD    = #00897B   // ➕ ADD
+C_EARLY  = #00B8D4   // 🌱 EARLY BUY ⅓
+C_SETUP  = #2962FF   // 🔵 SETUP
+C_SPRING = #80D8FF   // 🌀 Spring
+C_SOS    = #827717   // 🚀 Sign of Strength
+C_SC     = #0D47A1   // ⚓ Selling Climax?
+f_wyCol(int w) =>
+    switch w
+        1 => #5C6BC0     // 🟦 ACCUMULATION (indigo)
+        2 => #1B5E20     // 🟩 MARKUP (dark green)
+        3 => #EF6C00     // 🟠 DISTRIBUTION (orange)
+        4 => #880E4F     // 🟥 MARKDOWN (crimson)
+        => color.gray
+f_wyIcon(int w) =>
+    switch w
+        1 => "🟦"
+        2 => "🟩"
+        3 => "🟠"
+        4 => "🟥"
+        => ""
+
+setupOk = trendOk and qualOk and not qBad and regimeOk and not wyBlock and not clxBlock and avwapOk
+
+// ───────────── State machine ─────────────
+// 0 = watch, 1 = armed (waiting for pullback), 2 = in position
+var int   state   = 0
+var int   armBar  = na
+var float armPx   = na
+var float entryPx = na
+var float stopLvl = na
+var float hiClose = na
+var int   lastBuy = na
+var int   belowCnt = 0
+var float posU    = 0.0     // model position size: 1 = full (BUY or BUY ½ + ADD), 0.5 = BUY ½ only. ADD only tops up to 1, as tested
+var int   lowQCnt = 0
+lowQCnt  := qBad ? lowQCnt + 1 : 0
+var int    lastExitTime = na    // model's last SELL (used for the "Own it" advice until a new BUY)
+var float  lastExitPx   = na
+var string lastExitWhy  = ""
+belowCnt := close < sma200 ? belowCnt + 1 : 0
+// Month-end bar: the next weekday is in another month. If a holiday hid the month-end, the first bar of the new month checks instead.
+nextDay  = time + (dayofweek == dayofweek.friday ? 3 : dayofweek == dayofweek.saturday ? 2 : 1) * 86400000
+isME     = month(nextDay, syminfo.timezone) != month(time, syminfo.timezone)
+meCheck  = isME or (month(time, syminfo.timezone) != month(time[1], syminfo.timezone) and not isME[1])
+trendChk = not trendME or meCheck
+// Index mode (round 14, Faber 10-month rule). At a month-end close c: invested if c > average of the last 10 month-end
+// closes including c, which is the same as c > average of the PREVIOUS 9 month-end closes (idxLvl). So idxLvl is the
+// price to watch all month; it moves only once a month.
+isIdx = idxMode == "On" or (idxMode == "Auto (ETFs)" and (syminfo.type == "fund" or syminfo.type == "index"))
+var array<float> meCl = array.new<float>()
+int   nMe    = array.size(meCl)
+float idxLvl = nMe >= 9 ? array.avg(array.slice(meCl, math.max(nMe - 9, 0), nMe)) : na
+
+bool   armSig     = false
+bool   buySig     = false
+bool   starterSig = false
+bool   addSig     = false
+bool   cancelSig  = false
+bool   exitSig    = false
+string exitWhy    = ""
+
+if isIdx
+    if meCheck and not na(idxLvl)
+        if state != 2 and close > idxLvl
+            buySig := true
+        else if state == 2 and close <= idxLvl
+            exitSig := true
+            exitWhy := "10-MONTH"
+            state   := 0
+            posU    := 0.0
+            lastExitTime := time
+            lastExitPx   := close
+            lastExitWhy  := exitWhy
+else if isSuperMode
+    if state == 2
+        hiClose := math.max(hiClose, close)
+        if stDir == 1 and not na(stBand)
+            stopLvl := math.max(stopLvl, stBand)
+        stBreak    = stDir != 1
+        trendBreak = trendChk and (close < sma200 * (1 - trendBuf / 100) or belowCnt >= trendDays)
+        scoreBreak = exitOnScore and lowQCnt >= scoreDays
+        if stBreak or trendBreak or scoreBreak
+            exitSig := true
+            exitWhy := (stBreak ? "STOP" : "") + (trendBreak ? (stBreak ? "+" : "") + "TREND" : "") + (scoreBreak ? (stBreak or trendBreak ? "+" : "") + "SCORE" : "")
+            state   := 0
+            posU    := 0.0
+            lastExitTime := time
+            lastExitPx   := close
+            lastExitWhy  := exitWhy
+    else if setupOk
+        armSig := true
+        buySig := true
+        armBar := bar_index
+        armPx  := close
+else if state == 2
+    hiClose := math.max(hiClose, close)
+    effTrail = useWyTrail and (wy == 3 or wy == 4) ? math.min(trailMult, wyTrailMult) : trailMult
+    stopLvl := math.max(stopLvl, hiClose - effTrail * atr)
+    stopHit    = close < stopLvl
+    trendBreak = trendChk and (close < sma200 * (1 - trendBuf / 100) or belowCnt >= trendDays)
+    scoreBreak = exitOnScore and lowQCnt >= scoreDays
+    safeAdd    = not useWyConf or (close <= entryPx * 1.10 and close <= sma50 * 1.12 and not clxBlock)
+    if stopHit or trendBreak or scoreBreak
+        exitSig := true
+        exitWhy := (stopHit ? "STOP" : "") + (trendBreak ? (stopHit ? "+" : "") + "TREND" : "") + (scoreBreak ? (stopHit or trendBreak ? "+" : "") + "SCORE" : "")
+        state   := 0
+        posU    := 0.0
+        lastExitTime := time
+        lastExitPx   := close
+        lastExitWhy  := exitWhy
+    else if posU < 1 and (trigger or brkUp) and regimeOk and not wyBlock and close > sma50 and qualHold and (na(lastBuy) or bar_index - lastBuy >= 10) and safeAdd
+        addSig  := true
+        lastBuy := bar_index
+        posU    := 1.0
+else if state == 1
+    maCancel = isWeinMode ? (close < sma200 or (sma50 < sma200 and (na(sma150) or sma50 < sma150))) : (close < sma200 or sma50 < sma200)
+    if maCancel or qBad or not qualHold or not regimeOk or wyBlock
+        cancelSig := true
+        state     := 0
+    else if (trigger or brkUp) and not clxBlock
+        buySig := true
+    else if bar_index - armBar >= maxWait
+        if timeoutAct == "Buy full"
+            if not clxBlock
+                buySig := true
+        else if timeoutAct == "Buy starter"
+            if not useWyConf or (close <= armPx * 1.08 and close <= sma50 * 1.12 and not clxBlock)
+                starterSig := true
+            else
+                armBar := bar_index
+                armPx  := close
+        else if timeoutAct == "Cancel"
+            cancelSig := true
+            state     := 0
+else
+    if setupOk
+        armSig := true
+        armBar := bar_index
+        armPx  := close
+        state  := 1
+        if brkUp or (isWeinMode and trigger and not clxBlock)
+            buySig := true
+
+if buySig or starterSig
+    lastExitTime := na
+    lowQCnt      := 0
+    state   := 2
+    posU    := buySig ? 1.0 : 0.5
+    entryPx := close
+    hiClose := close
+    stopLvl := isIdx ? na : isSuperMode and stDir == 1 and not na(stBand) ? stBand : math.max(close - initMult * atr, close * (1 - maxInitPct / 100))
+    lastBuy := bar_index
+// Market stress (rounds 19-20, VOL35F): information only, the state machine above is not touched
+riskNow = useRisk and not isIdx and not na(spyRv) and spyRv > riskThr / 100
+riskOffSig = riskNow and not riskNow[1] and state == 2
+riskOnSig  = not riskNow and riskNow[1] and state == 2
+if meCheck
+    array.push(meCl, close)
+    if array.size(meCl) > 12
+        array.shift(meCl)
+
+// ───────────── Market sentiment (context only, not scored) ─────────────
+vix = request.security(vixSym, "D", close, ignore_invalid_symbol = true)
+pcr = request.security(pcrSym, "D", ta.sma(close, 10), ignore_invalid_symbol = true)
+vixTxt = na(vix) ? "n/a" : vix > 30 ? "Panic (" + f_num(vix) + ")" : vix > 20 ? "Elevated (" + f_num(vix) + ")" : "Calm (" + f_num(vix) + ")"
+pcrTxt = na(pcr) ? "n/a" : pcr > 0.9 ? "Fear " + f_num(pcr) : pcr < 0.55 ? "Greed " + f_num(pcr) : "Neutral " + f_num(pcr)
+
+waitWhy = wyBlock ? "Wyckoff " + f_wy(wy) + " - avoid" : clxBlock ? "Wyckoff climax / upthrust cooldown (" + str.tostring(15 - (bar_index - clxBar)) + " bars or close > " + f_px(clxHi) + ")" : not regimeOk ? "market regime off" : not trendOk ? "trend not confirmed" : not qualOk ? "score below setup level, not a momentum leader" : "waiting for setup"
+f_px(float x) => na(x) ? "n/a" : str.tostring(x, format.mintick)
+
+// ───────────── Lines (each one is also named at the right edge of the chart) ─────────────
+plot(sma50,  "SMA 50 (medium-term trend)", color = color.orange, linewidth = 1)
+plot(sma200, "SMA 200 (long-term trend)",  color = color.red, linewidth = 2)
+plot(state == 2 or exitSig ? stopLvl : na, "Stop (SELL below)", color = color.fuchsia, style = plot.style_linebr, linewidth = 2)
+plot(isIdx ? idxLvl : na, "Index mode: 10-month level (month-end close above = BUY / below = SELL)", color = color.aqua, style = plot.style_stepline, linewidth = 2)
+
+// ───────────── Signal markers (hover over any marker to see what to do) ─────────────
+noStatus = display.all - display.status_line
+// All markers on one candle are merged into ONE label above and ONE below, so a SELL is never hidden under a Wyckoff label.
+f_cat(string a, string b, string sep) =>
+    a == "" ? b : a + sep + b
+TIPSEP = "\n\n────────\n"
+// The model sells on whichever comes first: the ATR stop or the SMA 200 trend exit. Show the higher (nearer) level.
+sellLvl = isIdx ? idxLvl : trendME ? nz(stopLvl, sma200 * (1 - trendBuf / 100)) : math.max(nz(stopLvl), sma200 * (1 - trendBuf / 100))
+meTxt   = "at the month-end close, also below " + f_px(sma200 * (1 - trendBuf / 100)) + " (SMA 200 - " + str.tostring(trendBuf) + "%) or " + str.tostring(trendDays) + "+ closes below the SMA 200 (" + f_px(sma200) + ")"
+sellTxt = isIdx ? f_px(idxLvl) + " at a month-end close (index mode: the 10-month level, it moves once a month)" : trendME ? f_px(sellLvl) + " (stop, any day); " + meTxt : f_px(sellLvl) + " (or after " + str.tostring(trendDays) + " closes below the SMA 200, now " + f_px(sma200) + ")"
+stopTxt = (isIdx ? "SELL if a month-end close is below " : "SELL if a daily close is below ") + sellTxt
+// Suggested size (round 29): information only, the signals do not change
+atrPct  = atr / close
+sizeF   = na(atrPct) or atrPct <= 0 ? 1.0 : math.min(1.0, 0.02 / atrPct)
+thinStk = close < 5 or nz(volAvg) * close < 5e6
+sizeTxt = "Suggested size: " + str.tostring(math.round(sizeF * 100)) + "% of a normal position (ATR " + str.tostring(atrPct * 100, "#.#") + "% of price; full size at 2% or less). Lowers the loss on a bad trade; in the tests it also lowered the yearly return." + (na(sma200) ? "" : " Price is " + str.tostring((close / sma200 - 1) * 100, "#") + "% from the SMA 200" + (close > sma200 * 1.19 ? " (stretched: losses of 10%+ were more common above +19%)" : "") + ".") + (thinStk ? "\nCAUTION: price under 5 or 50-day trading value under 5M a day. The tests excluded such stocks; spreads and gaps are larger." : "")
+sizeLbl = (sizeF < 0.995 ? "\nsize " + str.tostring(math.round(sizeF * 100)) + "%" : "") + (thinStk ? "\n⚠ thin/cheap" : "")
+string upTxt = ""
+string upTip = ""
+color  upCol = na
+color  upTc  = na
+string dnTxt = ""
+string dnTip = ""
+color  dnCol = na
+color  dnTc  = na
+
+f_wyTip(int w) =>
+    switch w
+        1 => "ACCUMULATION = a base is forming after a fall (the 'cause').\nDon't own it: WAIT. No buy yet. Buy only after MARKUP and a BUY / BUY ½ signal.\nOwn it: HOLD; follow the model's stop / SMA 200 SELL. No adding until MARKUP."
+        2 => "MARKUP = uptrend (the 'effect'). The normal phase for buy signals (BUY / BUY ½ / ADD).\nDon't own it: buy on the next BUY or BUY ½ signal (wait for SETUP first).\nOwn it: HOLD, ADD on ADD signals, SELL on a SELL signal."
+        3 => "DISTRIBUTION = AVOID. Topping range after a rise, selling volume is heavier than buying.\nDon't own it: do NOT buy.\nOwn it: no adding. Keep following the model: HOLD until its SELL (stop or SMA 200 rule). Selling on Distribution itself was tested and lost about 1.2 pts a year (40-47% of those sales were bought back higher)."
+        4 => "MARKDOWN = AVOID. Downtrend (price below a falling SMA 200), or a Sign of Weakness: a close below the 40-bar low on heavy volume, which can happen while the SMA 200 is still rising.\nDon't own it: do NOT buy, not even dips.\nOwn it: you should already be out (SELL TREND). If still holding, sell or use a tight stop."
+        => ""
+
+// Above the candle (warnings / exits). The first one sets the colour, so SELL is always red and listed first.
+if exitSig
+    upTxt := f_cat(upTxt, "🔴 SELL " + exitWhy, "\n")
+    upTip := f_cat(upTip, "SELL (" + exitWhy + ")\nOwn it: sell at this close (or next open).\nDon't own it: do not buy.\n\nSTOP = close fell below the stop (initial stop, or highest close - " + str.tostring(trailMult) + " x ATR, whichever is higher).\nTREND = close more than " + str.tostring(trendBuf) + "% below SMA 200, or " + str.tostring(trendDays) + " closes below it" + (trendME ? " (checked at the month-end close only)" : "") + ".\nSCORE = " + (scoreBasis == "Core quality" ? "core business quality" : "quality score") + " below " + f_pct(avoidThr) + " for " + str.tostring(scoreDays) + " closes in a row.\n10-MONTH = index mode: the month-end close fell below the 10-month average.", TIPSEP)
+    upCol := na(upCol) ? C_SELL : upCol
+    upTc  := na(upTc) ? color.white : upTc
+if cancelSig
+    upTxt := f_cat(upTxt, "✖ setup cancelled", "\n")
+    upTip := f_cat(upTip, "SETUP CANCELLED: a check failed before a pullback came (trend, score, market or Wyckoff).\nDon't buy. Wait for a new SETUP.", TIPSEP)
+    upCol := na(upCol) ? C_CANCEL : upCol
+    upTc  := na(upTc) ? color.white : upTc
+if riskOffSig
+    upTxt := f_cat(upTxt, riskAct ? "🔴 SELL RISK OFF" : "⛔ RISK OFF", "\n")
+    upTip := f_cat(upTip, "RISK OFF (market stress): SPY 21-day volatility is " + f_pct(spyRv) + ", above " + str.tostring(riskThr) + "%.\n" + (riskAct ? "Own it: SELL at the next open and wait in cash. BUY back at the next open after RISK ON, unless a normal SELL came in between.\n" : "Own it: the model keeps the position (its stop / SELL rules still apply). Selling now and buying back after RISK ON is optional.\n") + "Don't own it: do not start new positions until RISK ON.\nEvidence is mixed (independent audit, Dec 2026, next-open fills): going to cash between RISK OFF and RISK ON helped a lot in 2008-09, and since 2012 it helped the hold-every-signal portfolio on the four older stock sets (+0.3 to +0.5 pts a year, worst drawdown 0 to 8 pts smaller) but not on 1,286 fresh stocks (-0.9 pts a year). In a 10-position portfolio since 2012 it COST 0.2 to 2.1 pts a year on all five stock sets and did not reduce the worst drawdown: the buy-back is often above the sale.", TIPSEP)
+    upCol := na(upCol) ? (riskAct ? C_SELL : #ff9f1c) : upCol
+    upTc  := na(upTc) ? (riskAct ? color.white : color.black) : upTc
+if showWyck and wyChg and (wy == 3 or wy == 4)
+    upTxt := f_cat(upTxt, f_wyIcon(wy) + " " + f_wy(wy) + " (avoid)", "\n")
+    upTip := f_cat(upTip, f_wyTip(wy), TIPSEP)
+    upCol := na(upCol) ? f_wyCol(wy) : upCol
+    upTc  := na(upTc) ? (wy == 3 ? color.black : color.white) : upTc
+if showWyck and upthr
+    upTxt := f_cat(upTxt, "⚠ UT", "\n")
+    upTip := f_cat(upTip, "UT = Upthrust: price poked above the distribution range high and closed back inside (failed breakout).\nDon't buy. Owners: do not add; watch the stop.", TIPSEP)
+    upCol := na(upCol) ? C_UT : upCol
+    upTc  := na(upTc) ? color.black : upTc
+if showWyck and wyEvt == "SOW"
+    upTxt := f_cat(upTxt, "🔻 SOW", "\n")
+    upTip := f_cat(upTip, "SOW = Sign Of Weakness ('break the ice'): close below the distribution range low on heavy volume. Distribution -> Markdown.\nDon't buy. Owners: no adding; the model sells on its stop / SMA 200 rule (often the same day or soon after).", TIPSEP)
+    upCol := na(upCol) ? C_SOW : upCol
+    upTc  := na(upTc) ? color.white : upTc
+if showWyck and buyClx
+    upTxt := f_cat(upTxt, "🟣 BC?", "\n")
+    upTip := f_cat(upTip, "BC? = possible Buying Climax: very heavy volume (over 2.5x average) at a 52-week high. Often near a top.\nDon't chase. Owners: hold with the stop, no adding here.", TIPSEP)
+    upCol := na(upCol) ? C_BC : upCol
+    upTc  := na(upTc) ? color.white : upTc
+
+// Below the candle (entries / bottoms). Buy signals first.
+if buySig
+    isBrk = brkUp and not trigger
+    dnTxt := f_cat(dnTxt, (isBrk ? "🟢 BUY breakout" : "🟢 BUY") + (showSize and not isIdx ? sizeLbl : ""), "\n")
+    dnTip := f_cat(dnTip, isIdx ? "BUY (index mode) = the month-end close is above the 10-month average. Buy a full position at this close (or next open).\n" + stopTxt + "\nNothing happens between month-ends." : (isBrk ? "BUY (BREAKOUT) = the setup passed and price closed at a new 52-week high on " + str.tostring(brkVol) + "x+ normal volume. Strong stocks often don't pull back, so buy now (this close or next open).\n" : "BUY = pullback inside an armed setup. Buy at this close (or next open).\n") + stopTxt + "\n\nAlready own it: this is a good point to ADD." + (showSize and not isIdx ? "\n" + sizeTxt : ""), TIPSEP)
+    dnCol := na(dnCol) ? C_BUY : dnCol
+    dnTc  := na(dnTc) ? color.black : dnTc
+if starterSig
+    dnTxt := f_cat(dnTxt, "◐ BUY ½" + (showSize ? sizeLbl : ""), "\n")
+    dnTip := f_cat(dnTip, "BUY ½ = no pullback came within " + str.tostring(maxWait) + " bars. Buy HALF a position now; buy the other half on the next ADD.\n" + stopTxt + (showSize ? "\n" + sizeTxt + " (Half of that now.)" : ""), TIPSEP)
+    dnCol := na(dnCol) ? C_HALF : dnCol
+    dnTc  := na(dnTc) ? color.black : dnTc
+if addSig
+    dnTxt := f_cat(dnTxt, (brkUp and not trigger ? "➕ ADD breakout" : "➕ ADD") + (showSize ? sizeLbl : ""), "\n")
+    dnTip := f_cat(dnTip, (brkUp and not trigger ? "ADD (BREAKOUT) = new 52-week high on heavy volume while holding." : "ADD = dip inside an uptrend you are holding after a BUY ½.") + "\nOwn it: buy the second half (the model never goes above one full position).\nDon't own it: also a fair first entry.\n" + stopTxt + (showSize ? "\n" + sizeTxt + " (For the second half: half of that.)" : ""), TIPSEP)
+    dnCol := na(dnCol) ? C_ADD : dnCol
+    dnTc  := na(dnTc) ? color.white : dnTc
+if earlyBuy
+    ebVr = volume / volAvg
+    dnTxt := f_cat(dnTxt, "🌱 EARLY BUY ⅓" + (ebVr >= ebVolHi ? " (vol spike: caution)" : ebVr < ebVolLo ? " (low vol)" : ""), "\n")
+    dnTip := f_cat(dnTip, "EARLY BUY ⅓ = bottom confirmed: a Selling Climax (SC?) happened in the last " + str.tostring(earlyWin) + " bars and Markdown has now ended (close back above the 50 SMA).\nDon't own it: OPTIONAL starter, buy 1/3 of a normal position. Stop: a close below " + str.tostring(baseLo, format.mintick) + " (the base low).\nBuy the other 2/3 on the MARKUP BUY / ADD signals.\nOwn it: hold; no adding until MARKUP.\nWhy not buy the SC? itself: the SC low held only ~25% of the time and 41% of SC buys fell another 20%+ first.\nVolume today: " + str.tostring(ebVr, "#.#") + "x average. Best band " + str.tostring(ebVolLo) + "-" + str.tostring(ebVolHi) + "x (65% up after 12 months). A 2x+ spike was weaker (54-57%): consider waiting for a quiet retest of the 50 SMA.", TIPSEP)
+    dnCol := na(dnCol) ? C_EARLY : dnCol
+    dnTc  := na(dnTc) ? color.black : dnTc
+if armSig
+    dnTxt := f_cat(dnTxt, leaderOk and score < entryThr ? "🔵 SETUP leader" : "🔵 SETUP", "\n")
+    dnTip := f_cat(dnTip, "SETUP" + (leaderOk and score < entryThr ? " (momentum leader)" : "") + " = the stock passed the checks (quality score " + f_pct(entryThr) + "+ or momentum leader, uptrend, market, Wyckoff). It is NOT a buy yet.\n\nDon't own it: WAIT for a pullback. BUY appears when a weak day closes near its low (RSI(2) <= " + str.tostring(rsi2Lvl) + " or lowest close of 7 days). If no pullback comes within " + str.tostring(maxWait) + " bars you get BUY ½.\nOwn it: HOLD.", TIPSEP)
+    dnCol := na(dnCol) ? C_SETUP : dnCol
+    dnTc  := na(dnTc) ? color.white : dnTc
+if riskOnSig
+    dnTxt := f_cat(dnTxt, riskAct ? "🟢 BUY back (RISK ON)" : "✅ RISK ON", "\n")
+    dnTip := f_cat(dnTip, "RISK ON: the market stress ended (SPY 21-day volatility " + f_pct(spyRv) + ") and the model position is still valid (no SELL came). " + (riskAct ? "BUY back at the next open: " + (posU >= 1 ? "a full position." : "half a position (the model holds a BUY ½).") : "If you went to cash on RISK OFF, buy back at the next open."), TIPSEP)
+    dnCol := na(dnCol) ? #2ee6a6 : dnCol
+    dnTc  := na(dnTc) ? color.black : dnTc
+if (buySig or starterSig) and riskNow and not isIdx
+    dnTxt := f_cat(dnTxt, "⛔ RISK OFF: wait", "\n")
+    dnTip := f_cat(dnTip, "This BUY came while the market is under stress (SPY 21-day volatility " + f_pct(spyRv) + " > " + str.tostring(riskThr) + "%). The tested rule stayed in cash: buy at the next open after RISK ON instead, if no SELL came first.", TIPSEP)
+if showWyck and wyChg and (wy == 1 or wy == 2)
+    dnTxt := f_cat(dnTxt, f_wyIcon(wy) + " " + f_wy(wy), "\n")
+    dnTip := f_cat(dnTip, f_wyTip(wy), TIPSEP)
+    dnCol := na(dnCol) ? f_wyCol(wy) : dnCol
+    dnTc  := na(dnTc) ? color.white : dnTc
+if showWyck and spring
+    dnTxt := f_cat(dnTxt, "🌀 Spring", "\n")
+    dnTip := f_cat(dnTip, "SPRING (Wyckoff): price dipped under the accumulation range low and closed back inside. Sellers may be exhausted.\nEarly sign only: do NOT buy on it alone. Wait for MARKUP and a BUY signal.", TIPSEP)
+    dnCol := na(dnCol) ? C_SPRING : dnCol
+    dnTc  := na(dnTc) ? color.black : dnTc
+if showWyck and wyEvt == "SOS"
+    dnTxt := f_cat(dnTxt, "🚀 SOS", "\n")
+    dnTip := f_cat(dnTip, "SOS = Sign Of Strength ('jump the creek'): close above the range high on heavy volume. Accumulation -> Markup.\nDon't buy the breakout day itself; wait for SETUP and the BUY (pullback) or BUY ½.", TIPSEP)
+    dnCol := na(dnCol) ? C_SOS : dnCol
+    dnTc  := na(dnTc) ? color.white : dnTc
+if showWyck and sellClx
+    dnTxt := f_cat(dnTxt, "⚓ SC?", "\n")
+    dnTip := f_cat(dnTip, "SC? = possible Selling Climax: very heavy volume (over 2.5x average) at a 52-week low, i.e. panic selling.\nOften the START of a base, but NOT a buy: the low is usually undercut. Wait for EARLY BUY ⅓ (close back above the 50 SMA) or the MARKUP BUY.", TIPSEP)
+    dnCol := na(dnCol) ? C_SC : dnCol
+    dnTc  := na(dnTc) ? color.white : dnTc
+
+// Live (unclosed) bar: markers are provisional and can still disappear, so they are faded and marked until the daily close.
+live    = barstate.isrealtime and not barstate.isconfirmed
+LIVETXT = "\n⏳ not final until the close"
+LIVETIP = "PROVISIONAL: the day is not over. This marker uses the price so far and can still change or disappear. Act only on a marker that is still there after the close (the alert fires then), e.g. at the next open.\n\n"
+if upTxt != ""
+    label.new(bar_index, high, upTxt + (live ? LIVETXT : ""), yloc = yloc.abovebar, style = label.style_label_down, color = live ? color.new(upCol, 60) : upCol, textcolor = upTc, size = size.small, tooltip = (live ? LIVETIP : "") + upTip)
+if dnTxt != ""
+    label.new(bar_index, low, dnTxt + (live ? LIVETXT : ""), yloc = yloc.belowbar, style = label.style_label_up, color = live ? color.new(dnCol, 60) : dnCol, textcolor = dnTc, size = size.small, tooltip = (live ? LIVETIP : "") + dnTip)
+
+// Wyckoff ribbon at the bottom
+plotshape(showWyck and wy > 0, "Wyckoff phase ribbon", shape.square, location.bottom, color = f_wyCol(wy), size = size.tiny, display = noStatus)
+
+bgcolor(state == 1 ? color.new(color.blue, 92) : qBad ? color.new(color.red, 93) : na, title = "Armed (blue) / stay-away (red) zone")
+
+alertcondition(barstate.isconfirmed and armSig,     "Setup armed",     "Quality + trend setup passed. Waiting for a pullback.")
+alertcondition(barstate.isconfirmed and buySig,     "BUY pullback",    "Pullback trigger fired inside an armed setup.")
+alertcondition(barstate.isconfirmed and starterSig, "BUY starter",     "No pullback within the wait window. Starter position signal.")
+alertcondition(barstate.isconfirmed and addSig,     "ADD on dip",      "Pullback trigger while holding a strong stock.")
+alertcondition(barstate.isconfirmed and exitSig,    "SELL / exit",     "Trailing stop, 200 SMA break or score collapse.")
+alertcondition(barstate.isconfirmed and wyChg and (wy == 3 or wy == 4), "Wyckoff AVOID phase", "Wyckoff phase changed to Distribution or Markdown: no new buys.")
+alertcondition(barstate.isconfirmed and earlyBuy,   "EARLY BUY 1/3",   "Bottom confirmed after a Selling Climax: Markdown ended. Optional 1/3 starter, stop below the base low.")
+alertcondition(barstate.isconfirmed and cancelSig,  "Setup cancelled", "Setup invalidated before a pullback entry.")
+alertcondition(barstate.isconfirmed and (riskOffSig or riskOnSig), "RISK OFF / ON", "Market stress (SPY 21-day volatility) crossed the RISK level while holding.")
+// One alert for all trade signals, only on a CLOSED daily bar (create it with "Any alert() function call").
+if barstate.isconfirmed and (buySig or starterSig or addSig or exitSig or riskOffSig or riskOnSig)
+    alert(syminfo.ticker + " LTI v2: " + (exitSig ? "SELL " + exitWhy : buySig ? "BUY" : starterSig ? "BUY 1/2" : addSig ? "ADD" : riskOffSig ? (riskAct ? "SELL (RISK OFF, market stress)" : "RISK OFF (market stress)") : (riskAct ? "BUY back (RISK ON)" : "RISK ON")) + ((buySig or starterSig or addSig) and riskNow ? " (RISK OFF: wait for RISK ON)" : "") + " at " + str.tostring(close, format.mintick) + ". Act at the next open.", alert.freq_once_per_bar_close)
+
+// ───────────── Unfilled gaps (boxes stay until price fills them) ─────────────
+var array<box>  gapBoxes = array.new<box>()
+var array<bool> gapIsUp  = array.new<bool>()
+
+if showGaps and bar_index > 0
+    int n = array.size(gapBoxes)
+    if n > 0
+        for i = n - 1 to 0
+            b   = array.get(gapBoxes, i)
+            up  = array.get(gapIsUp, i)
+            gTop = box.get_top(b)
+            gBot = box.get_bottom(b)
+            filled = up ? low <= gBot : high >= gTop
+            far    = math.abs((gTop + gBot) / 2 / close - 1) * 100 > gapFar
+            if filled or far
+                box.delete(b)
+                array.remove(gapBoxes, i)
+                array.remove(gapIsUp, i)
+            else
+                if up and low < gTop
+                    gTop := low
+                    box.set_top(b, gTop)
+                if not up and high > gBot
+                    gBot := high
+                    box.set_bottom(b, gBot)
+                box.set_right(b, bar_index + 5)
+                box.set_text(b, "Unfilled gap " + f_px(gBot) + " – " + f_px(gTop) + (up ? " (gap up: support)" : " (gap down: resistance)"))
+    if low > high[1] and (low / high[1] - 1) * 100 >= gapMinPct
+        array.push(gapBoxes, box.new(bar_index - 1, low, bar_index + 5, high[1], border_color = color.new(color.green, 30), bgcolor = color.new(color.green, 85), text = "Unfilled gap " + f_px(high[1]) + " – " + f_px(low) + " (gap up: support)", text_size = size.tiny, text_color = color.green, text_halign = text.align_right))
+        array.push(gapIsUp, true)
+    if high < low[1] and (low[1] / high - 1) * 100 >= gapMinPct
+        array.push(gapBoxes, box.new(bar_index - 1, low[1], bar_index + 5, high, border_color = color.new(color.red, 30), bgcolor = color.new(color.red, 85), text = "Unfilled gap " + f_px(high) + " – " + f_px(low[1]) + " (gap down: resistance)", text_size = size.tiny, text_color = color.red, text_halign = text.align_right))
+        array.push(gapIsUp, false)
+    while array.size(gapBoxes) > gapMax
+        box.delete(array.shift(gapBoxes))
+        array.shift(gapIsUp)
+
+// ───────────── Support / resistance (swing pivots + 52-week high) ─────────────
+ph   = ta.pivothigh(high, srLen, srLen)
+pl   = ta.pivotlow(low, srLen, srLen)
+hi60 = ta.highest(high, 60)
+var array<float> pivLvls = array.new<float>()
+if not na(ph)
+    array.push(pivLvls, ph)
+if not na(pl)
+    array.push(pivLvls, pl)
+while array.size(pivLvls) > 80
+    array.shift(pivLvls)
+
+var array<line>  srLines  = array.new<line>()
+var array<label> srLabels = array.new<label>()
+
+if barstate.islast
+    for ln in srLines
+        line.delete(ln)
+    for lb in srLabels
+        label.delete(lb)
+    array.clear(srLines)
+    array.clear(srLabels)
+    if showSR
+        above = array.new<float>()
+        below = array.new<float>()
+        for p in pivLvls
+            if p > close
+                array.push(above, p)
+            else
+                array.push(below, p)
+        if hi52 > close
+            array.push(above, hi52)
+        array.sort(above, order.ascending)
+        array.sort(below, order.descending)
+        float lastR = na
+        int cntR = 0
+        for p in above
+            if cntR < srCount and (na(lastR) or (p / lastR - 1) * 100 >= srMerge)
+                cntR += 1
+                lastR := p
+                array.push(srLines, line.new(bar_index - 100, p, bar_index + 8, p, color = color.new(color.red, 30), style = line.style_dashed))
+                array.push(srLabels, label.new(bar_index + 8, p, "Resistance R" + str.tostring(cntR) + "  " + f_px(p), style = label.style_label_left, color = color.new(color.red, 25), textcolor = color.white, size = size.small, tooltip = "Resistance = a past swing high (or the 52-week high) above price. Rallies often stall here; a close above it is bullish."))
+        float lastS = na
+        int cntS = 0
+        for p in below
+            if cntS < srCount and (na(lastS) or (lastS / p - 1) * 100 >= srMerge)
+                cntS += 1
+                lastS := p
+                array.push(srLines, line.new(bar_index - 100, p, bar_index + 8, p, color = color.new(color.green, 30), style = line.style_dashed))
+                array.push(srLabels, label.new(bar_index + 8, p, "Support S" + str.tostring(cntS) + "  " + f_px(p), style = label.style_label_left, color = color.new(color.green, 25), textcolor = color.white, size = size.small, tooltip = "Support = a past swing low below price. Dips often bounce here; a close below it is bearish."))
+
+// ───────────── What to do NOW (on the last candle) ─────────────
+rsi14 = ta.rsi(close, 14)
+ownExit = trendChk and (close < sma200 * (1 - trendBuf / 100) or belowCnt >= trendDays)
+trendSell = isIdx ? f_px(idxLvl) + " at a month-end close (10-month level)" : f_px(sma200 * (1 - trendBuf / 100)) + (trendME ? " at a month-end close" : "")
+string actKey = "WAIT"
+string actNew = ""      // if you do NOT own it
+string actNote = ""     // bottom watch (Markdown after an SC?)
+string actOwn = ""      // if you already own it
+color  actCol = color.orange
+if exitSig
+    actKey := "SELL"
+    actCol := color.red
+    actNew := "Do not buy"
+    actOwn := "SELL now (" + exitWhy + ")"
+else if buySig or starterSig
+    actKey := buySig ? (brkUp and not trigger ? "BUY (breakout)" : "BUY") : "BUY ½ (half position)"
+    actCol := color.green
+    actNew := (buySig ? "BUY now" : "BUY HALF now") + ". " + stopTxt
+    actOwn := (isIdx ? "BUY now (full position). " : "ADD now. ") + stopTxt
+else if isIdx
+    actKey := state == 2 ? "HOLD (index mode)" : "WAIT (index mode: cash)"
+    actCol := state == 2 ? color.green : color.orange
+    actNew := na(idxLvl) ? "Not enough history yet (needs 9 month-end closes)" : state == 2 ? "Model is invested. Buying now is fine: " + stopTxt : "No buy yet: BUY at a month-end close above " + f_px(idxLvl) + " (10-month level)"
+    actOwn := na(idxLvl) ? "No signal yet" : state == 2 ? "HOLD. " + stopTxt + ". Ignore dips between month-ends" : not na(lastExitTime) ? "Model SOLD on " + str.format_time(lastExitTime, "dd MMM yyyy", syminfo.timezone) + " at " + f_px(lastExitPx) + " (month-end close below the 10-month average). Re-enter at a month-end close above " + f_px(idxLvl) : "Model is in cash. Re-enter at a month-end close above " + f_px(idxLvl)
+else if addSig
+    actKey := "ADD / BUY"
+    actCol := color.teal
+    actNew := "BUY now (dip in an uptrend). " + stopTxt
+    actOwn := "ADD the second half now (up to one full position). " + stopTxt
+else if state == 2
+    actKey := "HOLD"
+    actCol := color.green
+    actNew := wyBlock ? "Do not buy (Wyckoff " + f_wy(wy) + ")" : not regimeOk ? "Do not buy (market regime off)" : not qualOk ? "Do not buy (quality gate fails)" : posU >= 1 ? "Model is fully invested, so no ADD marker will show. A fair entry for you: a close <= " + f_px(d7Next) + " near the day's low, above the 50 SMA" : "WAIT for a dip: BUY if close <= " + f_px(d7Next) + " near the day's low (and above the 50 SMA, no gap, 10+ bars since the last buy)"
+    actOwn := "HOLD. SELL if close < " + sellTxt + (wyBlock ? ". No adding" : posU >= 1 ? ". Full position: no more adding" : "")
+else if state == 1
+    actKey := "WAIT for pullback (setup armed)"
+    actCol := color.blue
+    actNew := "BUY if close <= " + f_px(d7Next) + " near the day's low (bar " + str.tostring(bar_index - armBar) + " of " + str.tostring(maxWait) + ")"
+    actOwn := not na(lastExitTime) ? "Model is OUT since its SELL on " + str.format_time(lastExitTime, "dd MMM yyyy", syminfo.timezone) + " (" + lastExitWhy + "). Re-enter on the next BUY / BUY ½" : "HOLD. ADD when BUY appears. SELL if close < " + trendSell
+else
+    bool avoid = wyBlock or qBad
+    actKey := avoid ? "AVOID" : "WAIT (no buy)"
+    actCol := avoid ? color.red : color.orange
+    actNew := avoid ? "Do NOT buy (" + (wyBlock ? "Wyckoff " + f_wy(wy) : "low business quality") + ")" : "No buy yet: " + waitWhy
+    actOwn := ownExit ? "SELL: below the SMA 200 rule (" + trendSell + ")" : wy == 3 ? "HOLD, no adding. SELL on the model's stop or SMA 200 rule (" + trendSell + ")" : "HOLD, no adding. SELL if close < " + trendSell
+    if useEarly and wy == 4 and scRecent
+        actNote := "SC? " + str.format_time(scTime, "dd MMM yyyy", syminfo.timezone) + ": possible bottom forming. EARLY BUY ⅓ on a close above " + (sma50 < sma200 and not s200Up ? "both the 50 SMA and the falling 200 SMA (" + f_px(math.max(sma50, sma200)) + ")" : "the 50 SMA (" + f_px(sma50) + ")")
+    if earlyZone and not qBad
+        actKey := earlyBuy ? "EARLY BUY ⅓" : "EARLY ZONE (bottom confirmed)"
+        actCol := color.teal
+        actNew := (earlyBuy ? "Optional: buy 1/3 now" : "Optional 1/3 starter allowed") + ", SELL it if close < " + f_px(baseLo) + " (base low). Buy the rest on the MARKUP BUY"
+        actOwn := "HOLD. SELL if close < " + f_px(baseLo) + ". Add only on MARKUP BUY / ADD"
+    if not na(lastExitTime) and not earlyZone
+        actOwn := "Model SOLD on " + str.format_time(lastExitTime, "dd MMM yyyy", syminfo.timezone) + " at " + f_px(lastExitPx) + " (" + lastExitWhy + "). If you still hold, you are past the exit: sell, or keep only under your own stop. Re-enter on a new BUY"
+
+// Word-wrap long text so labels and table cells stay narrow
+f_wrap(string src, int w) =>
+    string out = ""
+    for ln in str.split(src, "\n")
+        string cur = ""
+        for wd in str.split(ln, " ")
+            if cur == ""
+                cur := wd
+            else if str.length(cur) + 1 + str.length(wd) > w
+                out += cur + "\n"
+                cur := wd
+            else
+                cur += " " + wd
+        out += cur + "\n"
+    str.substring(out, 0, math.max(str.length(out) - 1, 0))
+
+// ───────────── WATCH level: the price (and volume) that would fire the NEXT buy-type signal ─────────────
+f_vol(float v) => na(v) ? "n/a" : v >= 1e9 ? str.tostring(v / 1e9, "#.##") + "B" : v >= 1e6 ? str.tostring(v / 1e6, "#.#") + "M" : v >= 1e3 ? str.tostring(v / 1e3, "#.#") + "K" : str.tostring(v, "#")
+string wKey  = ""      // signal that would fire
+float  wLvl  = na      // price level
+string wCond = ""      // the price condition
+string wVol  = ""      // volume to look for
+string wVolS = ""      // short volume text for the chart label
+string wOp   = ">"     // comparator shown on the chart label
+string wNote = ""      // extra conditions
+color  wCol  = color.gray
+if isIdx
+    if state == 2
+        wNote := "Index mode: HOLD. SELL only if a month-end close is below " + f_px(idxLvl)
+        wLvl  := idxLvl
+        wKey  := "🔴 SELL (index mode)"
+        wOp   := "<="
+        wCond := "the month-end close <= " + f_px(idxLvl) + " (10-month level)"
+        wCol  := C_SELL
+    else
+        wKey  := "🟢 BUY (index mode)"
+        wLvl  := idxLvl
+        wCond := "the month-end close > " + f_px(idxLvl) + " (10-month level; checked only on the last trading day of the month)"
+        wVol  := "any volume"
+        wCol  := C_BUY
+else if state == 2
+    float addCapLvl = useWyConf ? math.min(entryPx * 1.10, sma50 * 1.12) : na
+    if posU >= 1
+        wNote := "Full position: no more ADDs. HOLD until SELL (close < " + f_px(sellLvl) + ")"
+    else if wyBlock or clxBlock or not regimeOk or not qualOk
+        wNote := "No ADD now (" + (wyBlock ? "Wyckoff " + f_wy(wy) : clxBlock ? "climax / upthrust cooldown" : not regimeOk ? "market regime off" : "quality gate fails") + ")"
+    else if useWyConf and d7Next > addCapLvl
+        wNote := "Starter in profit (+" + str.tostring((close / entryPx - 1) * 100, "#.#") + "%): Safe-ADD caps averaging up above " + f_px(addCapLvl) + " (entry + 10% / SMA50 + 12%) to protect cost basis. HOLD starter until SELL"
+    else
+        wKey  := "➕ ADD"
+        wLvl  := useWyConf ? math.min(d7Next, addCapLvl) : d7Next
+        wOp   := "<="
+        wCond := "close <= " + f_px(wLvl) + " (or RSI(2) <= " + str.tostring(rsi2Lvl) + "), near the day's low, still above the 50 SMA " + f_px(sma50) + (not na(lastBuy) and bar_index - lastBuy < 10 ? "; earliest in " + str.tostring(10 - (bar_index - lastBuy)) + " bars" : "")
+        wVol  := useWyConf ? "<= 1.5x avg (" + f_vol(volAvg * 1.5) + ") on down days (VSA no-supply dip)" : "any volume (pullback results did not depend on volume)"
+        wCol  := C_ADD
+else if state == 1
+    wKey  := "🟢 BUY"
+    wLvl  := d7Next
+    wOp   := "<="
+    wCond := "close <= " + f_px(d7Next) + " (or RSI(2) <= " + str.tostring(rsi2Lvl) + "), near the day's low, but above the SMA 200 " + f_px(sma200) + " (a close below it cancels the setup)"
+    wVol  := useWyConf ? "<= 1.5x avg (" + f_vol(volAvg * 1.5) + ") on down days (VSA no-supply pullback)" : "any volume (pullback results did not depend on volume)"
+    wNote := "If no dip: ◐ BUY ½ in " + str.tostring(math.max(maxWait - (bar_index - armBar), 0)) + " bars" + (useWyConf ? " only if tight (<= " + f_px(math.min(armPx * 1.08, sma50 * 1.12)) + "); else re-anchors without chasing" : "")
+    wCol  := C_BUY
+else if useWyck and wy == 4 and useEarly and scRecent
+    wKey  := "🌱 EARLY BUY ⅓"
+    bool needBoth = sma50 < sma200 and not s200Up
+    wLvl  := needBoth ? math.max(sma50, sma200) : sma50
+    wCond := "close > " + f_px(wLvl) + (needBoth ? " (above both the 50 and the falling 200 SMA)" : " (50 SMA, it moves daily)")
+    wVol  := str.tostring(ebVolLo) + "-" + str.tostring(ebVolHi) + "x avg = " + f_vol(volAvg * ebVolLo) + " to " + f_vol(volAvg * ebVolHi) + " shares"
+    wVolS := f_vol(volAvg * ebVolLo) + " - " + f_vol(volAvg * ebVolHi)
+    wNote := "Bottom watch after SC? on " + str.format_time(scTime, "dd MMM yyyy", syminfo.timezone) + ". Optional 1/3 starter, stop below base low " + f_px(baseLo)
+    wCol  := C_EARLY
+else if useWyck and wy == 4 and not useEarly
+    // EARLY BUY off: the next step is Markdown ending (same rule as the Wyckoff engine: not wyDn and close > SMA 50)
+    bool needBoth2 = sma50 < sma200 and not s200Up
+    wKey  := "🟦 Markdown ends (NOT a buy)"
+    wLvl  := needBoth2 ? math.max(sma50, sma200) : sma50
+    wCond := "close > " + f_px(wLvl) + (needBoth2 ? " (above both the 50 and the falling 200 SMA)" : " (50 SMA, it moves daily)")
+    wNote := "Then ACCUMULATION -> MARKUP -> SETUP -> BUY. No buying before that"
+    wCol  := f_wyCol(1)
+else if useWyck and wy == 4
+    wKey  := "⚓ SC? (bottom START, not a buy)"
+    wLvl  := lo52
+    wOp   := "<="
+    wCond := "a new 52-week low (low <= " + f_px(lo52) + ")"
+    wVol  := "> 2.5x avg = " + f_vol(volAvg * 2.5) + " shares (panic selling)"
+    wVolS := "> " + f_vol(volAvg * 2.5)
+    wNote := "Then wait for EARLY BUY ⅓ (close back above the 50 SMA)"
+    wCol  := C_SC
+else if useWyck and wy == 1
+    wKey  := "🚀 SOS -> MARKUP"
+    wLvl  := math.max(rngHi, sma200)
+    wCond := "close > " + f_px(wLvl) + " (range high" + (sma200 > rngHi ? " and the 200 SMA" : "") + ")"
+    wVol  := ">= " + str.tostring(wyVol) + "x avg = " + f_vol(volAvg * wyVol) + " shares"
+    wVolS := ">= " + f_vol(volAvg * wyVol)
+    wNote := "Or MARKUP on any volume once the 50 SMA is above a rising 200 SMA. SOS is not a buy: then SETUP -> BUY on the next dip"
+    wCol  := C_SOS
+else if useWyck and wy == 3
+    wKey  := "🟩 back to MARKUP"
+    wLvl  := math.max(rngHi, sma200)
+    wCond := "close > " + f_px(math.max(rngHi, sma200)) + " (range high), with the 50 SMA above a rising 200 SMA" + (useWyConf ? " and 20-bar up-vol >= down-vol" : "")
+    wVol  := useWyConf ? "20-bar up-vol >= down-vol (demand absorbs supply)" : "no minimum (heavier is better)"
+    wNote := "No buys while in Distribution"
+    wCol  := f_wyCol(2)
+else
+    float tLvl = math.max(sma200, hi52 * 0.75)
+    wKey  := "🔵 SETUP"
+    wCol  := C_SETUP
+    wVol  := "no minimum"
+    if not trendOk
+        wLvl  := tLvl
+        wCond := "close > " + f_px(tLvl) + " (200 SMA / 75% of 52w high), 50 SMA > 200 SMA and 200 SMA rising"
+    else if not regimeOk
+        wCond := "market: SPY back above its 200 SMA" + (useFTD ? ", or a follow-through day (SPY up >= " + str.tostring(ftdGain) + "% on higher volume, rally day " + str.tostring(ftdDay) + "+)" : "")
+    else if clxBlock
+        wLvl  := clxHi
+        wCond := "climax / upthrust cooldown ends (" + str.tostring(15 - (bar_index - clxBar)) + " bars left, or close > " + f_px(clxHi) + ")"
+    else if not qualOk
+        wLvl  := useLeader and momOk and coreScore >= 0.5 ? hi52 * (1 - leaderNear / 100) : na
+        wCond := useLeader ? "momentum-leader zone: close >= " + f_px(hi52 * (1 - leaderNear / 100)) + " (within " + str.tostring(leaderNear) + "% of the 52w high) while beating SPY; or quality score >= " + f_pct(entryThr) : "quality score >= " + f_pct(entryThr)
+    else if qBad
+        wCond := "core quality back to >= " + f_pct(avoidThr) + " (now " + f_pct(exitQ) + ")"
+    else
+        wCond := "all checks pass: SETUP on this close"
+    wNote := "SETUP is not a buy: then BUY on the next dip"
+if useBrk and not isIdx and state <= 1 and not wyBlock and (state == 1 or setupOk or trendOk)
+    wNote := f_cat(wNote, "Breakout BUY: close > " + f_px(hi52) + " on >= " + str.tostring(brkVol) + "x avg (" + f_vol(volAvg * brkVol) + ")", ". ")
+watchTxt = wKey == "" ? wNote : wKey + " if " + wCond + (wVol != "" ? " | volume: " + wVol : "") + (wNote != "" ? " | " + wNote : "")
+
+planTxt = "NOW (" + str.format_time(time, "dd MMM yyyy", syminfo.timezone) + "): " + actKey + "\nDon't own it -> " + actNew + "\nOwn it -> " + actOwn + (actNote != "" ? "\nBottom watch -> " + actNote : "") + "\nWATCH -> " + watchTxt + "\nWyckoff " + f_wy(wy) + (wy == 3 or wy == 4 ? " (AVOID)" : "") + "  |  Score " + f_pct(score) + "  |  RSI14 " + f_num(rsi14) + "  RSI2 " + f_num(rsi2) + (isIdx ? "\nIndex mode: only the 10-month rule decides (month-end close vs " + f_px(idxLvl) + "). Score, regime, Wyckoff and RSI are information only. Leveraged ETFs decay." : fundMax == 0 ? "\nNote: no company fundamentals (ETF / fund). Leveraged ETFs decay; this tool is built for stocks." : "")
+planTip = "How to read this:\nBUY / BUY ½ / ADD = act on this candle's close (or next open) and set the stop shown.\nHOLD = keep it; sell only on the stop or SELL.\nWAIT = conditions are not met yet; no action.\nEARLY BUY ⅓ / EARLY ZONE = bottom confirmed after a Selling Climax (Markdown ended): optional 1/3 starter with the base-low stop.\nAVOID = do not buy (Distribution, Markdown or low quality). If you own it, follow the 'Own it' line.\nSELL = exit.\n\nRSI(14): above 70 overbought, below 30 oversold, above 50 = momentum up.\nRSI(2) <= " + str.tostring(rsi2Lvl) + " above SMA 200 = pullback buy zone.\nScore = quality score (needs " + f_pct(entryThr) + " for a SETUP, or the stock must be a momentum leader: beats SPY over 12 months, within " + str.tostring(leaderNear) + "% of its 52-week high, core quality >= 50%)."
+
+// ───────────── Line names + BUY / SELL plan on the chart ─────────────
+var label lbl50   = na
+var label lbl200  = na
+var label lblStop = na
+var label lblPlan = na
+var line  lnBuy   = na
+var label lblWatch = na
+var box   wyBox   = na
+
+if barstate.islast
+    label.delete(lbl50)
+    label.delete(lbl200)
+    label.delete(lblStop)
+    label.delete(lblPlan)
+    line.delete(lnBuy)
+    label.delete(lblWatch)
+    box.delete(wyBox)
+    if showWyck and (wy == 1 or wy == 3)
+        wyBox := box.new(bar_index - wyLen, rngHi, bar_index + 5, rngLo, border_color = f_wyCol(wy), border_style = line.style_dotted, bgcolor = color.new(f_wyCol(wy), 92), text = wy == 1 ? "Accumulation range (cause): close above " + f_px(math.max(rngHi, sma200)) + " on volume = SOS" : "Distribution range - AVOID: close below " + f_px(rngLo) + " on volume = SOW", text_size = size.small, text_color = f_wyCol(wy), text_valign = text.align_top, text_halign = text.align_left)
+    if showLnLbl
+        // Always two separate tags, coloured like their lines. When the averages are close, the higher one's tag
+        // sits above its line and the lower one's below it, so they never overlap.
+        crossTxt = sma50 < sma200 ? "  (50 below 200: death cross)" : "  (50 above 200: golden cross)"
+        tip50 = "ORANGE line = SMA 50 = average close of the last 50 days (medium-term trend). ADD and EARLY BUY need a close above it."
+        tip200 = "RED (thick) line = SMA 200 = average close of the last 200 days (long-term trend).\nAbove it and rising = buys allowed. A close more than " + str.tostring(trendBuf) + "% below it (" + trendSell + "), or " + str.tostring(trendDays) + " closes below it = SELL" + (trendME ? " (checked at the month-end close only)." : ".")
+        close2 = math.abs(sma50 - sma200) / close < 0.02
+        st50 = not close2 ? label.style_label_left : sma50 >= sma200 ? label.style_label_lower_left : label.style_label_upper_left
+        st200 = not close2 ? label.style_label_left : sma50 >= sma200 ? label.style_label_upper_left : label.style_label_lower_left
+        lbl50  := label.new(bar_index + 1, sma50,  "SMA 50 (orange)  " + f_px(sma50) + (close2 ? crossTxt : ""), style = st50, color = color.orange, textcolor = color.black, size = size.small, tooltip = tip50)
+        lbl200 := label.new(bar_index + 1, sma200, "SMA 200 (red, long-term)  " + f_px(sma200), style = st200, color = color.red, textcolor = color.white, size = size.small, tooltip = tip200)
+        if isIdx and not na(idxLvl)
+            lblStop := label.new(bar_index + 1, idxLvl, "Index mode 10-month level " + f_px(idxLvl) + (state == 2 ? ": SELL at a month-end close below" : ": BUY at a month-end close above"), style = label.style_label_left, color = color.aqua, textcolor = color.black, size = size.small, tooltip = "Faber rule (round 14): average of the last 9 month-end closes. A month-end close above it = invested, below it = cash. It moves once a month.")
+        else if state == 2
+            lblStop := label.new(bar_index + 1, stopLvl, (trendME ? "Stop: SELL below " + f_px(stopLvl) + " | month-end: below " + f_px(sma200 * (1 - trendBuf / 100)) : sellLvl > stopLvl ? "Stop " + f_px(stopLvl) + " | SELL below " + f_px(sellLvl) + " (SMA 200 rule)" : "Stop: SELL below " + f_px(stopLvl)), style = label.style_label_left, color = color.fuchsia, textcolor = color.white, size = size.small, tooltip = "Stop = the HIGHER of (a) the initial stop set at the buy (" + str.tostring(initMult) + " x ATR below the entry, at most " + str.tostring(maxInitPct) + "% below) and (b) the trailing stop (highest close since you bought minus " + str.tostring(trailMult) + " x ATR). It only moves up.\nThe model also sells on a close more than " + str.tostring(trendBuf) + "% below the SMA 200 (" + f_px(sma200 * (1 - trendBuf / 100)) + ") or after " + str.tostring(trendDays) + " closes below it" + (trendME ? ", checked at the month-end close only" : "") + ". Whichever comes first = SELL.")
+    if planMode != "Off"
+        string pTxt = planMode == "Full" ? f_wrap(planTxt, wrapW + 10) : "NOW: " + actKey + "  (hover)"
+        lblPlan := label.new(bar_index + 3, planMode == "Full" ? hi60 * 1.01 : high, pTxt, style = label.style_label_lower_left, color = color.new(actCol, 10), textcolor = color.white, size = planMode == "Full" ? size.normal : size.small, textalign = text.align_left, tooltip = planTxt + "\n\n" + planTip)
+    if showWatch and not na(wLvl)
+        lnBuy := line.new(bar_index - 5, wLvl, bar_index + 14, wLvl, color = wCol, style = line.style_dashed, width = 2)
+        lblWatch := label.new(bar_index + 14, wLvl, "WATCH " + wKey + "  " + wOp + " " + f_px(wLvl) + (wVolS != "" ? "\nvol " + wVolS : ""), style = label.style_label_left, color = wCol, textcolor = (wCol == C_EARLY or wCol == C_BUY or wCol == C_HALF) ? color.black : color.white, size = size.small, tooltip = f_wrap(watchTxt, 60))
+
+// ───────────── Dashboard table (Settings > Inputs > Display > Dashboard table: Off / Compact / Full) ─────────────
+tPos = switch tblPos
+    "Top right"    => position.top_right
+    "Bottom right" => position.bottom_right
+    "Top left"     => position.top_left
+    => position.bottom_left
+
+var table t = table.new(tPos, 2, 30, border_width = 1, frame_color = color.gray, frame_width = 1)
+
+tSize = tblSize == "Tiny" ? size.tiny : tblSize == "Normal" ? size.normal : size.small
+
+f_row(int r, string txt, string val, color c) =>
+    table.cell(t, 0, r, txt, text_color = color.white, bgcolor = color.new(color.gray, 70), text_halign = text.align_left, text_valign = text.align_top, text_size = tSize)
+    table.cell(t, 1, r, f_wrap(val, wrapW), text_color = color.white, bgcolor = c, text_halign = text.align_left, text_size = tSize, tooltip = val)
+    r + 1
+
+f_ok(bool good, bool avail) => not avail ? color.gray : good ? color.new(color.green, 20) : color.new(color.red, 20)
+
+if tblMode != "Off" and barstate.islast
+    table.clear(t, 0, 0, 1, 29)
+    full = tblMode == "Full"
+    int r = 0
+    prov = barstate.isrealtime and not barstate.isconfirmed ? "  (intraday: final at the close)" : ""
+    r := f_row(r, "NOW", (timeframe.isdaily ? "" : "SWITCH TO DAILY! ") + actKey + prov + "  (hover for plan)", timeframe.isdaily ? actCol : color.red)
+    table.cell_set_tooltip(t, 1, r - 1, planTxt + "\n\n" + planTip)
+    r := f_row(r, "Don't own it", actNew, color.new(actCol, 40))
+    r := f_row(r, "Own it", actOwn, color.new(actCol, 40))
+    if showSize and not isIdx and (buySig or starterSig or addSig)
+        r := f_row(r, "Suggested size", sizeTxt, thinStk ? color.new(color.orange, 20) : color.new(color.gray, 40))
+    if showWatch and watchTxt != ""
+        r := f_row(r, "WATCH (next buy)", watchTxt, color.new(wCol, 30))
+    if actNote != ""
+        r := f_row(r, "Bottom watch", actNote, color.new(color.teal, 30))
+    r := f_row(r, "Quality score", str.tostring(totalPts) + " / " + str.tostring(totalMax) + "  (" + f_pct(score) + ")" + (score < entryThr and qualOk ? (lowData ? "  gate passes: low data" : "  gate passes: momentum leader") : ""), f_ok(qualOk, not na(score) or lowData))
+    r := f_row(r, "Data coverage", str.tostring(fundMax) + " / 12 business points" + (lowData ? "  LOW DATA: price rules decide" : fundMax < 6 ? "  LOW DATA" : ""), f_ok(fundMax >= 6, true))
+    if isIdx
+        r := f_row(r, "Index mode", "ON (" + syminfo.type + "): 10-month rule, level " + f_px(idxLvl) + ". The rows below are information only", color.new(color.aqua, 20))
+    r := f_row(r, "Momentum leader", leaderOk ? "Yes (core quality " + f_pct(coreScore) + ")" : not useLeader ? "off" : "No (core " + f_pct(coreScore) + ", " + f_pct(close / hi52 - 1) + " from 52w high)", f_ok(leaderOk, not na(coreScore)))
+    r := f_row(r, "Market regime", na(spyS) ? "n/a (no SPY data: not checked)" : regimeOn ? "ON (SPY above 200 SMA)" : regimeLive ? "ON (follow-through day " + str.format_time(ftdTime, "dd MMM yyyy", syminfo.timezone) + ")" : "OFF (no new buys)", f_ok(regimeLive, not na(spyS)))
+    r := f_row(r, "Wyckoff phase", f_wy(wy) + (wy == 3 or wy == 4 ? "  (AVOID)" : clxBlock ? "  (climax cooldown)" : ""), color.new(f_wyCol(wy), 20))
+    r := f_row(r, "Trend template", trendOk ? "Pass" : "Fail", f_ok(trendOk, not na(sma200)))
+    if full
+        r := f_row(r, "  Gross profit/assets", f_pct(gpa), f_ok(p1 >= 1, m1 > 0))
+        r := f_row(r, "  FCF>0, CFO>NI", str.tostring(p2) + " / " + str.tostring(m2), f_ok(p2 == m2, m2 > 0))
+        r := f_row(r, "  Share count y/y", na(shChg) ? "n/a" : f_pct(shChg - 1), f_ok(p3 >= 1, m3 > 0))
+        r := f_row(r, "  Asset growth", f_pct(agr), f_ok(p4 == 1, m4 > 0))
+        r := f_row(r, "  Earn / FCF yield", f_pct(ey) + " / " + f_pct(fcfy), f_ok(p5 >= 1, m5 > 0))
+        r := f_row(r, "  Safety", not na(altZ) ? "Altman Z " + f_num(altZ) : "D/E " + f_num(de), f_ok(p6 == 1, m6 > 0))
+        r := f_row(r, "  Revenue growth", f_pct(revG), f_ok(p7 == 1, m7 > 0))
+        r := f_row(r, "  Piotroski F", na(fScore) ? "n/a" : str.tostring(fScore, "#"), f_ok(p8 == 1, m8 > 0))
+        r := f_row(r, "  12-1m momentum", f_pct(mom121) + " vs SPY " + f_pct(spyMom), f_ok(momOk, n1 > 0))
+        r := f_row(r, "  Volatility (yearly)", f_pct(vol * math.sqrt(252)) + " vs SPY " + f_pct(spyVol * math.sqrt(252)), f_ok(q3 == 1, n3 > 0))
+    r := f_row(r, "Pullback now?", (zone ? "IN ZONE" : "no") + "  RSI2 " + f_num(rsi2) + "  IBS " + f_num(ibs), zone ? color.new(color.teal, 20) : color.new(color.gray, 30))
+    r := f_row(r, "RSI(14)", f_num(rsi14) + (rsi14 > 70 ? "  overbought" : rsi14 < 30 ? "  oversold" : rsi14 > 50 ? "  momentum up" : "  momentum down"), rsi14 > 70 ? color.new(color.orange, 20) : rsi14 < 30 ? color.new(color.blue, 20) : color.new(color.gray, 30))
+    if full
+        r := f_row(r, "Market fear (VIX)", vixTxt, color.new(color.gray, 30))
+        r := f_row(r, "Put/call (market)", pcrTxt, color.new(color.gray, 30))
+        r := f_row(r, "Timeframe", timeframe.isdaily ? "Daily (OK)" : "Switch to Daily!", timeframe.isdaily ? color.new(color.gray, 30) : color.red)

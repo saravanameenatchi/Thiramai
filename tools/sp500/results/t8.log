@@ -1,0 +1,17 @@
+1474 stocks with >= 300 bars; 1474 with a score series
+DEV+VAL  B    CAGR   0.4%  maxDD  -39.2%  Sharpe 0.12  trades 260  win 27%
+DEV+VAL  BR2  CAGR   4.5%  maxDD  -40.7%  Sharpe 0.33  trades 233  win 30%
+DEV+VAL  Q    CAGR   4.7%  maxDD  -35.0%  Sharpe 0.36  trades 229  win 29%
+DEV+VAL  QR2  CAGR   6.9%  maxDD  -31.5%  Sharpe 0.48  trades 228  win 32%
+TEST     B    CAGR   5.9%  maxDD  -27.2%  Sharpe 0.36  trades 124  win 24%
+TEST     BR2  CAGR   0.1%  maxDD  -27.5%  Sharpe 0.11  trades 132  win 23%
+TEST     Q    CAGR   2.2%  maxDD  -25.9%  Sharpe 0.21  trades 129  win 22%
+TEST     QR2  CAGR   5.9%  maxDD  -22.6%  Sharpe 0.39  trades 115  win 28%
+
+Pass rule (primary: BR2 vs B; information: QR2 vs Q) in both periods:
+BR2 vs B DEV+VAL pass | TEST FAIL => not adopted
+QR2 vs Q DEV+VAL pass | TEST pass => PASS
+
+BUY / BUY 1/2 / ADD signals 2011+: 3564, with no score 953 (27%)
+DEV+VAL: 12-month IC -0.031 (t -1.2), top half minus bottom half 12.1 pts, months 120, stock-months 52321
+TEST: 12-month IC -0.023 (t -1.1), top half minus bottom half 89.4 pts, months 47, stock-months 42842

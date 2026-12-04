@@ -1,0 +1,230 @@
+ranges logged: 16496; end reasons: {'invalid: broke out': 4405, 'no AR': 3627, 'replaced': 2669, 'invalid: containment': 1899, 'invalid: width': 1620, 'SOS': 1228, 'SOW': 982, 'open': 66}
+
+--- A1 event study, daily frame: 60-bar return minus SPY (%), 95% CI by month; 20%-loss rate; control = random bars, same stock and trend state ---
+split     ev    n   x20    x60        ci60   x120  loss20  ctrl_x60  ctrl_loss20  diff60
+ TEST     SC 1515 -0.13  -0.10  -1.9..+1.5  -2.59   40.18     -1.39        40.37    1.29
+ TEST     AR 2420 -0.09  -1.19  -2.8..+0.5  -2.48   42.20     -0.61        41.86   -0.58
+ TEST     ST  425 -1.40  -3.67  -6.6..-0.8  -3.37   40.87     -2.05        39.99   -1.62
+ TEST SPRING  381 -1.32  -4.36  -7.5..-1.4  -7.93   43.60     -1.86        40.60   -2.49
+ TEST   TEST   13 -8.28 -14.35 -24.0..-2.6 -24.23   69.23     -0.08        33.93  -14.27
+ TEST    SOS  261 -3.11  -4.47  -7.7..-1.4  -3.32   47.15     -1.22        41.03   -3.25
+ TEST    LPS   59 -1.40  -2.43  -6.5..+1.9  -0.45   33.93     -2.98        40.53    0.55
+ TEST     BC 2012 -0.51  -1.27  -3.0..+0.5  -2.02   47.15     -0.08        43.05   -1.19
+ TEST   UTAD  513 -0.80  -3.24  -6.2..-0.6  -4.94   42.76     -0.84        35.48   -2.40
+ TEST    SOW  194 -0.33  -3.52  -7.1..+0.3  -4.25   47.19     -1.09        38.31   -2.43
+
+--- A1 event study, weekly frame: 60-bar return minus SPY (%), 95% CI by month; 20%-loss rate; control = random bars, same stock and trend state ---
+split     ev   n   x20   x60        ci60  x120  loss20  ctrl_x60  ctrl_loss20  diff60
+ TEST     SC 395  0.79 -1.33  -4.0..+1.4 -6.27   48.66     -1.98        50.63    0.65
+ TEST     AR 510  0.08 -1.71  -4.1..+0.7 -1.47   46.81     -2.46        47.25    0.75
+ TEST     ST  50 -0.79 -1.60  -6.2..+3.7  1.38   30.43     -0.66        43.86   -0.93
+ TEST SPRING  34 -0.49  0.76  -8.3..+9.6 -0.14   22.58     -4.40        40.00    5.15
+ TEST    SOS  39 -2.23 -0.62  -5.8..+5.9 -1.85   43.59      0.34        32.99   -0.97
+ TEST     BC 388 -0.33 -2.41  -5.8..+0.9 -0.25   50.29     -0.88        44.81   -1.53
+ TEST   UTAD  39 -3.05 -1.12  -6.9..+4.9 -2.61   24.24     -0.55        27.78   -0.56
+ TEST    SOW  30  1.74  3.32 -4.8..+10.9  6.27   27.59     -3.57        41.67    6.89
+
+--- A1 spring and LPS in R (stop under the low, 60-bar time exit) vs random bars >= 20 bars into a valid range ---
+split                    what    n  meanR           ci   winR
+ TEST            SPRING daily  371 -0.044 -0.54..+0.53 23.097
+ TEST           SPRING weekly   33  0.447 -0.41..+1.31 44.118
+ TEST SPRING + thrust + RS HL   46  0.378 -0.84..+1.88 36.170
+ TEST               LPS daily   59  0.343 -0.65..+1.66 30.508
+ TEST              RANGE_CTRL 1256 -0.745 -1.69..-0.00 30.812
+ TEST SPRING minus RANGE_CTRL  371  0.701 -0.13..+1.68    NaN
+slice 2008: SC n=481 x60=-0.9 vs ctrl -0.0, SPRING n=130 x60=+3.3 vs ctrl +1.0, SOS n=42 x60=+2.0 vs ctrl -0.7, BC n=202 x60=+3.6 vs ctrl +0.0, UTAD n=28 x60=+0.9 vs ctrl -0.8, SOW n=51 x60=+1.9 vs ctrl +0.7
+slice 2020: SC n=357 x60=+6.1 vs ctrl +7.6, SPRING n=18 x60=-4.0 vs ctrl +4.4, SOS n=38 x60=+1.0 vs ctrl +6.8, BC n=528 x60=+17.0 vs ctrl +12.6, UTAD n=104 x60=+4.8 vs ctrl +6.5, SOW n=59 x60=+1.6 vs ctrl +4.5
+slice 2022: SC n=237 x60=+2.4 vs ctrl +0.3, SPRING n=84 x60=-0.5 vs ctrl +2.0, SOS n=26 x60=-4.3 vs ctrl +0.8, BC n=222 x60=+3.2 vs ctrl +1.8, UTAD n=56 x60=-6.7 vs ctrl +2.2, SOW n=23 x60=+5.9 vs ctrl -0.3
+
+--- A2 phase within trend state: 12-month return minus SPY (%) and 20%-loss rate; gap = Distribution+Markdown minus Markup+Accumulation, t clustered by month ---
+split        trend  n_bad  n_good  x12_bad  x12_good   gap     t  loss_bad  loss_good  loss_gap_t
+ TEST SMA50>SMA200  10530   14678     -4.8     -4.66 -1.22 -1.12     42.83      41.00        1.53
+ TEST SMA50<SMA200  19032    7447     -6.4     -4.49 -3.75 -3.85     51.27      44.81        7.86
+
+--- B: pooled model (decides), 0.07% a side; ok = Sharpe >= CUR, CAGR >= CUR - 0.5, DD <= CUR + 3 ---
+         TEST_cagr  TEST_sh  TEST_dd  TEST_ok
+variant                                      
+CUR           8.02     0.55   -20.49     True
+S6A           8.12     0.55   -20.43     True
+S6B           8.02     0.55   -20.49     True
+S18           8.01     0.55   -20.49    False
+S9W           8.02     0.55   -20.49     True
+R10           7.04     0.54   -19.93    False
+E12           7.85     0.54   -20.73    False
+X11           7.56     0.55   -19.64    False
+K15A          8.10     0.56   -20.09     True
+K15B          8.09     0.57   -19.86     True
+K16A          7.71     0.54   -20.52    False
+K16B          7.69     0.54   -21.12    False
+K16C          8.02     0.55   -20.57     True
+D17           7.40     0.54   -19.56    False
+Z19A          7.17     0.59   -17.82    False
+Z19B          7.85     0.57   -19.78     True
+B20           7.99     0.55   -20.61    False
+RND           7.20     0.50   -22.53    False
+
+--- B: trade statistics, entries in these splits (pooled engine, 0.07%) ---
+split variant  trades   win  avg           ci   top5  med_bars
+ TEST     CUR    2357 25.54 2.49 -0.43..+5.56 228.81      45.0
+ TEST     S6A    2379 25.51 2.47 -0.39..+5.49 229.24      44.0
+ TEST     S6B    2357 25.54 2.49 -0.43..+5.56 228.81      45.0
+ TEST     S18    2359 25.56 2.49 -0.43..+5.54 229.12      45.0
+ TEST     S9W    2357 25.54 2.49 -0.43..+5.56 228.81      45.0
+ TEST     R10    2063 24.24 1.56 -1.17..+4.46 340.75      44.0
+ TEST    K16A    3576 30.96 1.12 -0.47..+2.65 290.59      30.0
+ TEST     B20    2320 25.34 2.44 -0.47..+5.51 234.79      45.0
+ TEST     E12    2451 24.97 2.30 -0.59..+5.42 247.25      44.0
+slice 2022: CUR -10.3%, S6A -10.0%, S6B -10.3%, S18 -10.3%, S9W -10.3%, R10 -11.4%, E12 -10.0%, X11 -10.8%, K15A -10.0%, K15B -9.9%, K16A -10.7%, K16B -11.3%, K16C -10.3%, D17 -9.4%, Z19A -8.9%, Z19B -8.0%, B20 -10.2%
+
+--- B: 10-slot model (reported), median of 5 seeds, 0.10% a side ---
+variant  TEST_cagr  TEST_sh  TEST_dd
+    CUR       3.14     0.25   -41.53
+S6A 0.52 0.12 -38.38
+S6B 3.14 0.25 -41.53
+S18 3.14 0.25 -41.53
+S9W 3.14 0.25 -41.62
+R10 5.54 0.38 -24.74
+E12 3.42 0.28 -31.57
+K16A 6.21 0.42 -29.55
+B20 0.31 0.11 -35.02
+Z19A 2.59 0.23 -36.81
+Z19B 4.57 0.32 -36.27
+
+--- TEST by stock set (pooled) ---
+   u variant  cagr  d_cagr  d_sh  d_dd    ok
+ U40     S6A 18.80    0.02 -0.00 -0.00 False
+ U40     S6B 18.78    0.00  0.00  0.00  True
+ U40     S18 18.88    0.10  0.01  0.00  True
+ U40     S9W 18.78    0.00  0.00  0.00  True
+ U40     R10 16.31   -2.47 -0.03 -0.08 False
+ U40     E12 19.49    0.71  0.04  0.00  True
+ U40     X11 17.81   -0.97 -0.02  0.70 False
+ U40    K15A 18.90    0.12  0.06  0.93  True
+ U40    K15B 18.69   -0.09  0.09  1.75  True
+ U40    K16A 14.71   -4.07 -0.11  0.96 False
+ U40    K16B 15.31   -3.47 -0.09  0.40 False
+ U40    K16C 18.79    0.01 -0.00  0.00 False
+ U40     D17 17.23   -1.55 -0.01  2.25 False
+ U40    Z19A 16.19   -2.59  0.07  1.90 False
+ U40    Z19B 19.42    0.64  0.07  0.22  True
+ U40     B20 18.26   -0.52 -0.02  0.00 False
+U330     S6A  5.67    0.07  0.00 -0.00  True
+U330     S6B  5.60    0.00  0.00  0.00  True
+U330     S18  5.60    0.00  0.00  0.00  True
+U330     S9W  5.60    0.00  0.00  0.00  True
+U330     R10  3.72   -1.88 -0.09 -0.11 False
+U330     E12  5.20   -0.40 -0.02 -0.54 False
+U330     X11  5.45   -0.15  0.00  0.44  True
+U330    K15A  5.81    0.21  0.02  0.69  True
+U330    K15B  5.87    0.27  0.02  1.11  True
+U330    K16A  4.39   -1.21 -0.06 -0.83 False
+U330    K16B  4.41   -1.19 -0.06  0.78 False
+U330    K16C  5.46   -0.14 -0.01  0.10 False
+U330     D17  5.46   -0.15  0.00  1.53  True
+U330    Z19A  5.64    0.03  0.07  2.37  True
+U330    Z19B  5.89    0.29  0.04  0.14  True
+U330     B20  5.28   -0.33 -0.02  0.00 False
+  U3     S6A  8.35    0.15  0.01 -0.03  True
+  U3     S6B  8.20    0.00  0.00  0.00  True
+  U3     S18  8.20    0.00  0.00  0.00  True
+  U3     S9W  8.20    0.00  0.00  0.00  True
+  U3     R10  6.56   -1.65 -0.05  0.12 False
+  U3     E12  7.79   -0.41 -0.02 -0.06 False
+  U3     X11  7.40   -0.80 -0.02  1.69 False
+  U3    K15A  8.05   -0.16 -0.00  0.52 False
+  U3    K15B  7.82   -0.39 -0.01  1.00 False
+  U3    K16A  7.77   -0.43 -0.02  0.87 False
+  U3    K16B  7.25   -0.95 -0.05  0.04 False
+  U3    K16C  8.16   -0.05 -0.00  0.05 False
+  U3     D17  8.02   -0.18  0.01  1.33  True
+  U3    Z19A  7.06   -1.15  0.01  2.27 False
+  U3    Z19B  8.12   -0.08  0.03  0.72  True
+  U3     B20  8.29    0.09  0.01 -0.03  True
+  U4     S6A  5.94    0.02  0.00  0.05  True
+  U4     S6B  5.92    0.00  0.00  0.00  True
+  U4     S18  5.87   -0.05 -0.00  0.00 False
+  U4     S9W  5.92    0.00  0.00  0.00  True
+  U4     R10  6.92    1.00  0.08  1.61  True
+  U4     E12  6.19    0.27  0.02  0.14  True
+  U4     X11  6.28    0.36  0.04  2.07  True
+  U4    K15A  6.50    0.58  0.04  1.48  True
+  U4    K15B  6.95    1.03  0.08  2.53  True
+  U4    K16A  6.60    0.68  0.04 -0.82  True
+  U4    K16B  6.71    0.79  0.05 -0.89  True
+  U4    K16C  6.11    0.19  0.01  0.17  True
+  U4     D17  4.98   -0.94 -0.02  2.99 False
+  U4    Z19A  5.65   -0.27  0.07  6.58  True
+  U4    Z19B  5.17   -0.75 -0.02  3.29 False
+  U4     B20  6.16    0.24  0.01 -0.26  True
+variant
+B20     2
+D17     2
+E12     2
+K15A    3
+K15B    3
+K16A    1
+K16B    1
+K16C    1
+R10     1
+S18     3
+S6A     3
+S6B     4
+S9W     4
+X11     2
+Z19A    2
+Z19B    3
+Name: ok, dtype: int64
+
+--- item 22: 0.40% a side, all splits ---
+         DEV_cagr  DEV_sh  DEV_dd  VAL_cagr  VAL_sh  VAL_dd  TEST_cagr  TEST_sh  TEST_dd  DEV_ok  VAL_ok  TEST_ok
+variant                                                                                                          
+CUR          9.65    0.58  -44.53     12.32    0.66  -33.52       6.11     0.44   -21.91    True    True     True
+S6A          9.56    0.57  -44.98     12.32    0.66  -33.54       6.20     0.45   -21.38   False    True     True
+S6B          9.65    0.58  -44.53     12.32    0.66  -33.52       6.11     0.44   -21.91   False    True     True
+S18          9.59    0.57  -44.68     12.31    0.66  -33.52       6.10     0.44   -21.91   False   False    False
+S9W          9.69    0.58  -44.53     12.32    0.66  -33.52       6.11     0.44   -21.91    True   False     True
+R10          7.28    0.51  -38.25      7.98    0.51  -30.87       5.40     0.43   -21.09   False   False    False
+E12          9.04    0.55  -45.76     11.28    0.62  -34.66       5.93     0.43   -22.06   False   False    False
+X11          9.44    0.59  -42.84     11.98    0.67  -31.92       5.89     0.45   -20.89    True    True     True
+K15A         9.79    0.60  -43.02     12.05    0.66  -32.64       6.19     0.45   -21.56    True   False     True
+K15B         9.84    0.61  -41.87     11.83    0.66  -31.92       6.19     0.46   -21.33    True   False     True
+K16A         8.28    0.51  -44.18     11.26    0.61  -30.39       4.75     0.37   -22.47   False   False    False
+K16B         8.71    0.54  -44.01     11.60    0.63  -29.76       4.91     0.38   -23.05   False   False    False
+K16C         9.59    0.57  -44.53     12.77    0.68  -32.43       6.07     0.44   -21.98   False    True    False
+D17          9.16    0.58  -41.94     11.89    0.69  -29.41       5.52     0.43   -20.71    True    True    False
+Z19A         8.29    0.62  -32.88      6.47    0.45  -29.60       5.57     0.48   -18.30   False   False    False
+Z19B         9.06    0.62  -34.83      8.57    0.52  -32.71       6.13     0.47   -20.30   False   False     True
+B20          9.40    0.56  -45.64     11.32    0.62  -33.41       6.10     0.44   -22.03   False   False    False
+RND          8.58    0.52  -47.38     12.87    0.68  -34.02       5.28     0.39   -23.54   False    True    False
+
+--- gates, round 35 family (16 variants, 2008-2026 daily pooled returns) ---
+Hansen SPA p (no variant beats CUR): consistent 0.814, lower 0.472, upper 0.849
+PBO (CSCV, 16 blocks, 12870 splits): 0.572
+variant  sharpe_ann   DSR  spa_p_alone
+    S6A       0.657 0.996        0.475
+    S6B       0.657 0.996        0.875
+    S18       0.655 0.996        0.918
+    S9W       0.658 0.996        0.149
+    R10       0.581 0.990        0.453
+    E12       0.629 0.994        0.982
+    X11       0.661 0.996        0.537
+   K15A       0.674 0.997        0.675
+   K15B       0.686 0.997        0.727
+   K16A       0.651 0.996        0.706
+   K16B       0.658 0.996        0.636
+   K16C       0.662 0.996        0.120
+    D17       0.668 0.997        0.970
+   Z19A       0.640 0.995        0.491
+   Z19B       0.650 0.996        0.463
+    B20       0.640 0.995        0.986
+
+--- gates, calibration (round 29) family (6 variants, 2008-2026 daily pooled returns) ---
+Hansen SPA p (no variant beats CUR): consistent 0.530, lower 0.230, upper 0.624
+PBO (CSCV, 16 blocks, 12870 splits): 0.895
+variant  sharpe_ann   DSR  spa_p_alone
+     F1       0.650 0.997        0.948
+     F2       0.602 0.994        0.508
+     F5       0.657 0.997        0.196
+     F6       0.647 0.996        0.562
+     G2       0.636 0.996        0.895
+     G3       0.649 0.996        0.863

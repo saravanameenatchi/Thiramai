@@ -1,0 +1,9 @@
+period   rules              base CAGR / maxDD / Sharpe        +R2 CAGR / maxDD / Sharpe          share of 15 seeds where +R2 is better
+2011-16  price rules       base  10.4% /  -15.4% / 0.80   +R2  13.8% /  -17.3% / 0.96   seeds better: CAGR 93%  DD 0%  Sharpe 87%
+2011-16  with quality gate  base  10.7% /  -13.6% / 0.85   +R2  14.5% /  -16.6% / 1.01   seeds better: CAGR 100%  DD 40%  Sharpe 100%
+2017-21  price rules       base  11.7% /  -20.7% / 0.85   +R2  13.0% /  -17.1% / 0.94   seeds better: CAGR 60%  DD 93%  Sharpe 60%
+2017-21  with quality gate  base  15.6% /  -19.4% / 1.07   +R2  17.5% /  -16.6% / 1.17   seeds better: CAGR 93%  DD 100%  Sharpe 93%
+DEV+VAL  price rules       base  12.7% /  -20.6% / 0.90   +R2  14.4% /  -20.1% / 0.97   seeds better: CAGR 80%  DD 60%  Sharpe 67%
+DEV+VAL  with quality gate  base  12.5% /  -19.8% / 0.92   +R2  15.8% /  -18.7% / 1.07   seeds better: CAGR 100%  DD 67%  Sharpe 100%
+TEST     price rules       base   0.9% /  -31.7% / 0.14   +R2   5.1% /  -19.0% / 0.40   seeds better: CAGR 93%  DD 100%  Sharpe 93%
+TEST     with quality gate  base   4.8% /  -18.9% / 0.38   +R2   6.5% /  -16.9% / 0.51   seeds better: CAGR 80%  DD 87%  Sharpe 87%

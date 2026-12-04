@@ -1,0 +1,41 @@
+
+===== A: momentum sleeve on 1,124 stocks (U40+U330+U3+U4): pooled CAGR / Sharpe / maxDD; ok = rule 1 vs M0; better = higher Sharpe or smaller DD =====
+         DEV_cagr  DEV_sh  DEV_dd  DEV_ok  DEV_better  VAL_cagr  VAL_sh  VAL_dd  VAL_ok  VAL_better
+variant                                                                                            
+M0           7.41    0.44  -54.42    True       False     17.88    0.82  -30.77    True       False
+K21S         6.96    0.42  -54.07   False        True     20.00    0.88  -28.86    True        True
+K21T         6.96    0.42  -54.58   False       False     19.04    0.85  -30.26    True        True
+K8S          7.39    0.44  -54.59   False       False     18.80    0.85  -29.22    True        True
+K8T          7.51    0.45  -54.42    True        True     18.76    0.85  -29.42    True        True
+TR10         7.73    0.47  -52.66    True        True     17.22    0.81  -29.43   False        True
+TR20         7.92    0.48  -51.19    True        True     16.66    0.81  -28.62   False        True
+C1           7.38    0.44  -52.50   False        True     18.22    0.83  -30.15    True        True
+C2           7.25    0.44  -52.62   False        True     19.19    0.87  -28.73    True        True
+DEV trades: M0 {'trades': 3563, 'win': np.float64(35.95), 'avg': np.float64(8.22), 'ci': '+5.11..+11.47', 'top5': np.float64(90.53), 'med_bars': np.float64(71.0)} | K21S {'trades': 5361, 'win': np.float64(38.84), 'avg': np.float64(3.43), 'ci': '+2.07..+4.86', 'top5': np.float64(101.43), 'med_bars': np.float64(40.0)} | K8S {'trades': 3752, 'win': np.float64(36.27), 'avg': np.float64(7.51), 'ci': '+4.93..+10.11', 'top5': np.float64(90.94), 'med_bars': np.float64(65.0)}
+VAL trades: M0 {'trades': 1828, 'win': np.float64(32.28), 'avg': np.float64(5.81), 'ci': '+1.49..+11.07', 'top5': np.float64(119.77), 'med_bars': np.float64(60.0)} | K21S {'trades': 2727, 'win': np.float64(35.75), 'avg': np.float64(3.54), 'ci': '+1.26..+6.50', 'top5': np.float64(128.36), 'med_bars': np.float64(38.0)} | K8S {'trades': 1927, 'win': np.float64(32.38), 'avg': np.float64(5.71), 'ci': '+1.74..+10.46', 'top5': np.float64(121.21), 'med_bars': np.float64(56.0)}
+slice 2008: M0 -38.9%/-47, K21S -38.4%/-46, K21T -38.4%/-46, K8S -38.9%/-47, K8T -38.9%/-47, TR10 -38.0%/-45, TR20 -37.2%/-44, C1 -37.3%/-44, C2 -37.7%/-45
+slice 2020: M0 +16.5%/-31, K21S +24.0%/-29, K21T +21.6%/-30, K8S +20.0%/-29, K8T +19.7%/-29, TR10 +15.9%/-29, TR20 +15.5%/-29, C1 +20.2%/-30, C2 +22.7%/-29
+
+===== A: momentum sleeve on U5, fresh: pooled CAGR / Sharpe / maxDD; ok = rule 1 vs M0; better = higher Sharpe or smaller DD =====
+         DEV_cagr  DEV_sh  DEV_dd  DEV_ok  DEV_better  VAL_cagr  VAL_sh  VAL_dd  VAL_ok  VAL_better
+variant                                                                                            
+M0           4.66    0.32  -52.97    True       False     26.30    0.99  -34.19    True       False
+K21S         5.67    0.36  -51.23    True        True     25.35    0.95  -38.26   False       False
+K21T         5.11    0.34  -50.96    True        True     25.70    0.96  -38.21   False       False
+K8S          4.39    0.30  -51.83   False        True     25.69    0.96  -34.43   False       False
+K8T          4.29    0.30  -53.00   False       False     25.80    0.97  -34.45   False       False
+TR10         5.35    0.35  -51.41    True        True     25.54    1.05  -32.84   False        True
+TR20         5.75    0.38  -50.12    True        True     24.41    1.08  -31.55   False        True
+C1           5.46    0.36  -49.48    True        True     25.04    1.01  -36.70   False        True
+C2           6.25    0.39  -48.42    True        True     24.69    0.99  -36.85   False        True
+DEV trades: M0 {'trades': 714, 'win': np.float64(28.99), 'avg': np.float64(6.43), 'ci': '+1.26..+12.75', 'top5': np.float64(135.27), 'med_bars': np.float64(53.0)} | K21S {'trades': 1019, 'win': np.float64(35.03), 'avg': np.float64(2.31), 'ci': '+0.22..+4.63', 'top5': np.float64(166.95), 'med_bars': np.float64(32.0)} | K8S {'trades': 746, 'win': np.float64(29.09), 'avg': np.float64(4.73), 'ci': '+0.87..+8.93', 'top5': np.float64(146.08), 'med_bars': np.float64(51.5)}
+VAL trades: M0 {'trades': 519, 'win': np.float64(28.52), 'avg': np.float64(6.34), 'ci': '+0.27..+13.16', 'top5': np.float64(150.71), 'med_bars': np.float64(56.0)} | K21S {'trades': 758, 'win': np.float64(34.56), 'avg': np.float64(3.98), 'ci': '-0.07..+8.51', 'top5': np.float64(160.7), 'med_bars': np.float64(32.0)} | K8S {'trades': 548, 'win': np.float64(29.93), 'avg': np.float64(5.43), 'ci': '+1.04..+10.71', 'top5': np.float64(148.08), 'med_bars': np.float64(53.5)}
+slice 2008: M0 -43.3%/-45, K21S -42.0%/-44, K21T -41.2%/-43, K8S -41.9%/-43, K8T -43.3%/-45, TR10 -41.4%/-43, TR20 -39.8%/-41, C1 -39.5%/-41, C2 -38.7%/-40
+slice 2020: M0 +53.0%/-34, K21S +50.6%/-38, K21T +48.8%/-38, K8S +51.5%/-34, K8T +52.2%/-34, TR10 +48.9%/-33, TR20 +45.9%/-32, C1 +43.8%/-37, C2 +45.2%/-37
+
+===== B: long-term system on fresh U5 (price rules only) =====
+         DEV_cagr  DEV_sh  DEV_dd  DEV_ok  DEV_better  VAL_cagr  VAL_sh  VAL_dd  VAL_ok  VAL_better
+variant                                                                                            
+CUR          5.86    0.40  -48.05    True       False     20.79    0.96  -34.82    True       False
+K15A         6.64    0.44  -45.08    True        True     19.73    0.97  -33.65   False        True
+K15B         7.04    0.47  -43.07    True        True     18.84    0.97  -32.53   False        True

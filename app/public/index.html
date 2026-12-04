@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LTI Chart · Long-Term Investor v2</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23131722'/%3E%3Cpath d='M5 22l6-7 5 4 8-11' fill='none' stroke='%2300c853' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand"><svg width="22" height="22" viewBox="0 0 32 32"><path d="M5 22l6-7 5 4 8-11" fill="none" stroke="#00c853" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>LTI&nbsp;Chart</span></div>
+  <form id="symform" autocomplete="off">
+    <input id="sym" placeholder="Symbol, e.g. AAPL" spellcheck="false" aria-label="Symbol">
+    <div id="suggest" hidden></div>
+  </form>
+  <div id="title"><b id="t-sym"></b> <span id="t-name"></span> <span id="t-px"></span> <span id="t-chg"></span></div>
+  <div class="spacer"></div>
+  <div id="status"></div>
+  <button id="btn-refresh" title="Re-download prices and filings">⟳ Refresh</button>
+  <button id="btn-settings" title="Indicator inputs">⚙ Inputs</button>
+</header>
+
+<div id="warn" hidden></div>
+
+<main>
+  <section id="chart-col">
+    <div id="toolbar">
+      <div class="seg" id="ranges">
+        <button data-r="5" title="Last week (5 trading days)">1W</button><button data-r="21" title="Last month (21 trading days)">1M</button><button data-r="126">6M</button><button data-r="252">1Y</button><button data-r="504" class="on">2Y</button><button data-r="1260">5Y</button><button data-r="2520">10Y</button><button data-r="0">All</button>
+      </div>
+      <label><input type="checkbox" id="o-trade" checked> Trade signals</label>
+      <label><input type="checkbox" id="o-wy" checked> Wyckoff events</label>
+      <label><input type="checkbox" id="o-ribbon" checked> Phase ribbon</label>
+      <label><input type="checkbox" id="o-sr" checked> Support/resistance</label>
+      <label><input type="checkbox" id="o-gaps" checked> Gaps</label>
+      <label><input type="checkbox" id="o-bg" checked> Armed / avoid shading</label>
+      <label><input type="checkbox" id="o-rsi" checked> RSI</label>
+      <label title="Automatic for huge price ranges (reverse-split ETFs)"><input type="checkbox" id="o-log"> Log scale</label>
+      <label class="numf" title="Momentum leader: once a SETUP is armed (and for BUY / ADD) the leader route stays valid down to this % below the 52-week high. 10 = old behaviour. A new SETUP still needs the 'within %' input (Inputs). Larger = the pullback that triggers a BUY no longer cancels the setup."> Leader zone % <input type="number" id="o-leader" min="1" max="40" step="1" value="10"></label>
+    </div>
+    <div id="chart-wrap">
+      <div id="chart"></div>
+      <div id="legend"></div>
+      <div id="bar-tip" hidden></div>
+      <div id="loading" hidden><div class="spin"></div><span id="loading-txt">Loading…</span></div>
+    </div>
+  </section>
+
+  <aside id="side">
+    <nav id="tabs">
+      <button data-tab="analysis" class="on">Analysis</button>
+      <button data-tab="signals">Signals</button>
+      <button data-tab="watch">Watchlist</button>
+      <button data-tab="ai">AI research</button>
+      <button data-tab="help">Legend</button>
+    </nav>
+
+    <div class="tab on" id="tab-analysis">
+      <div id="now-card"></div>
+      <div id="rows"></div>
+      <label class="fullrows"><input type="checkbox" id="o-full"> Show every score component</label>
+    </div>
+
+    <div class="tab" id="tab-signals">
+      <div class="filters" id="sig-filters">
+        <label><input type="checkbox" data-k="trade" checked> Trades</label>
+        <label><input type="checkbox" data-k="wy"> Wyckoff</label>
+      </div>
+      <div id="sig-sum"></div>
+      <div id="sig-list"></div>
+    </div>
+
+    <div class="tab" id="tab-watch">
+      <div id="wl-groups"></div>
+      <form id="wl-form"><input id="wl-add" placeholder="Add symbols (comma separated)" spellcheck="false"><button>Add</button></form>
+      <div class="wl-actions"><button id="wl-scan">Scan this list</button><span id="wl-prog"></span></div>
+      <table id="wl-table"><thead><tr><th data-sort="sym" title="Sort by symbol">Symbol<i></i></th><th class="r" data-sort="price" title="Sort by price">Price<i></i></th><th class="r" data-sort="chg" title="Sort by today's change">Day<i></i></th><th data-sort="now" title="Sort by signal: BUY, ADD, setup, … SELL">Now<i></i></th><th data-sort="phase" title="Sort by Wyckoff phase">Phase<i></i></th><th class="r" data-sort="score" title="Sort by quality score">Score<i></i></th><th class="r" data-sort="pri" title="Sort by Low Loss-Risk Priority % (Round 37 10-slot tie-breaker)">Pri%<i></i></th><th>Group</th><th></th></tr></thead><tbody></tbody></table>
+      <p class="muted small">Scan runs the same indicator on every symbol on the daily chart. Free data is throttled, so large lists take a while.</p>
+    </div>
+
+    <div class="tab" id="tab-ai">
+      <div id="ai-status" class="small"></div>
+      <h4>Today's picks</h4>
+      <div class="wl-actions"><button id="ai-scan">Refresh signals</button><span id="ai-prog"></span></div>
+      <div id="ai-cands"></div>
+      <div class="wl-actions"><button id="ai-run" class="primary">Run AI research</button><button id="ai-cancel" hidden>Cancel</button><span id="ai-msg"></span></div>
+      <div id="ai-out"></div>
+      <h4>AI picks <span class="muted small">(separate watchlist)</span></h4>
+      <div id="ai-picks"></div>
+      <p class="muted small">Runs only when you press the button. Claude research agents (one per pick, with web search) read the signal, check recent news and earnings, then a lead agent ranks them. Only ticker symbols and indicator numbers are sent. This AI layer is an opinion on top of the signals: it is not backtested and not financial advice.</p>
+    </div>
+
+    <div class="tab" id="tab-help"></div>
+  </aside>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" id="set-form">
+    <header><h3>Indicator inputs</h3><button value="cancel" class="x" aria-label="Close">✕</button></header>
+    <div id="set-body"></div>
+    <footer><button type="button" id="set-reset">Reset to defaults</button><button type="button" id="set-export" title="Copy Inputs + Watchlist JSON">Export</button><button type="button" id="set-import" title="Paste Inputs + Watchlist JSON (e.g. from port 8787)">Import</button><span class="spacer"></span><button value="cancel">Cancel</button><button value="ok" id="set-apply" class="primary">Apply</button></footer>
+  </form>
+</dialog>
+
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

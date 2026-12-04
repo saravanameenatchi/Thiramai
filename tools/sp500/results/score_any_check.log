@@ -1,0 +1,7 @@
+comp_pct     n   8204  corr 0.9893  mean abs diff 0.0162  same half 0.978  only one has it 0
+safe_pct     n   8173  corr 0.9999  mean abs diff 0.0027  same half 0.998  only one has it 92
+leg_quality  n   8204  corr 0.9925  mean abs diff 0.0066  same half 0.990  only one has it 0
+leg_trend    n   8265  corr 0.9999  mean abs diff 0.0023  same half 0.996  only one has it 0
+leg_smart    n   8267  corr 0.9960  mean abs diff 0.0044  same half 0.993  only one has it 0
+leg_value    n   6137  corr 0.9988  mean abs diff 0.0045  same half 0.997  only one has it 534
+zone agreement 0.9958
