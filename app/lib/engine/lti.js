@@ -20,6 +20,9 @@ export const DEFAULTS = {
   // Wyckoff (Round 38 useWyConf disabled by default after Round 39 audit showed stepping-stone whipsaws & K=10 TEST degradation)
   useWyck: true, useWyConf: false, showWyck: true, wyLen: 40, wyVol: 1.5, wyDnUp: 1.3, useEarly: false, earlyWin: 250, baseLen: 120,
   ebVolLo: 0.7, ebVolHi: 2.0,
+  // Fundamental Base-to-Rally starter signals (1,124-stock backtest, 2012-26; see docs/FUND_BASE_RALLY_PROOF.md).
+  // Markers & optional 1/3 starter reference only; core LTI v2 BUY / SELL state machine is unchanged.
+  useFundBase: true,
   // Risk filters (volatility rule ON by default, correction rule OFF; round 19-20 backtests, see docs/RESEARCH.md). They only add RISK OFF / RISK ON markers; BUY / SELL logic is unchanged.
   riskVolOn: true, riskVolThr: 35, riskCorrOn: false,
   // Display
@@ -30,7 +33,7 @@ export const DEFAULTS = {
 
 export const PALETTE = {
   SELL: '#D50000', CANCEL: '#616161', UT: '#FFC400', SOW: '#4E342E', BC: '#8E24AA', BUY: '#00C853', HALF: '#AEEA00',
-  ADD: '#00897B', EARLY: '#00B8D4', SETUP: '#2962FF', SPRING: '#80D8FF', SOS: '#827717', SC: '#0D47A1',
+  ADD: '#00897B', EARLY: '#00B8D4', FSPRING: '#00E5FF', FEP: '#76FF03', SETUP: '#2962FF', SPRING: '#80D8FF', SOS: '#827717', SC: '#0D47A1',
   WY: { 1: '#5C6BC0', 2: '#1B5E20', 3: '#EF6C00', 4: '#880E4F' },
 };
 
@@ -122,8 +125,10 @@ export function runLTI(input, userParams = {}) {
   const fund = input.fund || { fundPts: new Float64Array(n), fundMax: new Float64Array(n), corePts: new Float64Array(n), coreMax: new Float64Array(n), detail: null, fy: null };
 
   // ───────────── series ─────────────
-  const sma50 = sma(c, 50), sma150 = sma(c, 150), sma200 = sma(c, 200), hi52 = highest(h, 252), lo52 = lowest(l, 252);
+  const sma50 = sma(c, 50), sma150 = sma(c, 150), sma200 = sma(c, 200), hi52 = highest(h, 252), lo52 = lowest(l, 252), lo60 = lowest(l, 60);
   const atr = atrF(h, l, c, P.atrLen);
+  const atr14 = atrF(h, l, c, 14);
+  const fortress = fund.fortress || new Uint8Array(n);
   const atr10 = atrF(h, l, c, 10), atr50 = atrF(h, l, c, 50);
   const hi10p = shift(highest(h, 10), 1);
   // ATR(10, 4.0) Supertrend (used when engineMode === 'Supertrend + Wyckoff')
@@ -206,6 +211,7 @@ export function runLTI(input, userParams = {}) {
   let momOk = false, leaderOk = false, qualHold = false, lowData = false, qualOk = false, qBad = false;
   let regimeLive = true, regimeOk = true, trendOk = false, zoneB = false, trigger = false, ibs = NaN, brkUp = false, vsaKnife = false, clxBlock = false;
   let wyBlock = false, wyPrev = 0, wyEvt = '', rngHi = NaN, rngLo = NaN, scRecent = false, earlyZone = false, earlyBuy = false;
+  let lastFundSpring = -999, lastFundEP = -999, lastFundBase = null;
   let setupOk = false, trendChk = false, meCheck = false, isME = false, idxLvl = NaN;
   let armSig = false, buySig = false, starterSig = false, addSig = false, cancelSig = false, exitSig = false, exitWhy = '';
   let sellLvl = NaN, stopTxt = '', sellTxt = '', sizeTxt = '', sizeLbl = '', sizeF = 1, thinStk = false;
@@ -471,6 +477,30 @@ export function runLTI(input, userParams = {}) {
     if (P.showWyck && spring) addEv(i, 'below', 'SPRING', 'Spring', 'SPRING (Wyckoff): price dipped under the accumulation range low and closed back inside. Sellers may be exhausted.\nEarly sign only: do NOT buy on it alone. Wait for MARKUP and a BUY signal.', PALETTE.SPRING);
     if (P.showWyck && wyEvt === 'SOS') addEv(i, 'below', 'SOS', 'SOS', "SOS = Sign Of Strength ('jump the creek'): close above the range high on heavy volume. Accumulation -> Markup.\nDon't buy the breakout day itself; wait for SETUP and the BUY (pullback) or BUY ½.", PALETTE.SOS);
     if (P.showWyck && sellClx) addEv(i, 'below', 'SC', 'SC?', 'SC? = possible Selling Climax: very heavy volume (over 2.5x average) at a 52-week low, i.e. panic selling.\nOften the START of a base, but NOT a buy: the low is usually undercut. Wait for EARLY BUY ⅓ (close back above the 50 SMA) or the MARKUP BUY.', PALETTE.SC);
+    // ── Fundamental Base-to-Rally signals (strictly causal SEC Fundamental Fortress + Spring / Episodic Pivot) ──
+    if (P.useFundBase && !isIdx && state !== 2 && i >= 252 && fortress[i] === 1 && !isNa(sma200[i]) && !isNa(sma50[i]) && volAvgI > 0) {
+      const dd52 = hi52[i] > 0 ? (hi52[i] - close) / hi52[i] : 0;
+      const rvol = v[i] / volAvgI;
+      const rngB = high - low;
+      const closePos = rngB > 0 ? (close - low) / rngB : 0.5;
+      const gapPct = i > 0 && c[i - 1] > 0 ? (open - c[i - 1]) / c[i - 1] : 0;
+      const chgPct = i > 0 && c[i - 1] > 0 ? (close - c[i - 1]) / c[i - 1] : 0;
+      const fbStop = Math.max(!isNa(atr14[i]) ? close - 3.5 * atr14[i] : close * 0.85, close * 0.85, lo60[i] * 0.98);
+      const isFundSpring = dd52 >= 0.20 && low <= lo60[i] * 1.05 && close > open && closePos >= 0.50 && rvol >= 1.8 && i - lastFundSpring >= 15;
+      const isFundEP = dd52 >= 0.15 && close < sma200[i] * 1.05 && ((gapPct >= 0.03 && close > open) || (chgPct >= 0.06 && closePos >= 0.65)) && rvol >= 2.0 && close > sma50[i] && i - lastFundEP >= 15;
+      if (isFundSpring) {
+        lastFundSpring = i;
+        lastFundBase = { kind: 'FUND SPRING ⅓', date: dates[i], px: close, stop: fbStop, bar: i };
+        addEv(i, 'below', 'FSPRING', 'FUND SPRING ⅓',
+          `FUND SPRING ⅓ = Fundamental Fortress bottom reversal (1,124-stock backtest, 2012-26: +19.0% 1y mean, 63.1% win rate, +1.54% vs SPY).\nFundamentals PASS (FCF > 0, Safe balance sheet, RevG > 0%, Core >= 55%) while down ${trim(dd52 * 100, 1)}% off 52w high, reversing off 60d lows on ${trim(rvol, 1)}x avg volume.\nDon't own it: OPTIONAL 1/3 starter entry at ${fPx(close)}. Stop: close < ${fPx(fbStop)} (max of 3.5xATR / -15% / 60d low). Scale to full on MARKUP BUY.`, PALETTE.FSPRING);
+      }
+      if (isFundEP) {
+        lastFundEP = i;
+        lastFundBase = { kind: 'FUND EP ⅓', date: dates[i], px: close, stop: fbStop, bar: i };
+        addEv(i, 'below', 'FEP', 'FUND EP ⅓',
+          `FUND EP ⅓ = Fundamental Episodic Pivot / PEAD catalyst (1,124-stock backtest, 2012-26: +18.5% 1y mean, +1.87% vs SPY).\nFundamentals PASS (FCF > 0, Safe balance sheet, RevG > 0%, Core >= 55%) with a ${gapPct >= 0.03 ? '+' + trim(gapPct * 100, 1) + '% gap-up' : '+' + trim(chgPct * 100, 1) + '% thrust'} on ${trim(rvol, 1)}x avg volume above the 50 SMA.\nDon't own it: OPTIONAL 1/3 starter entry at ${fPx(close)}. Stop: close < ${fPx(fbStop)}. Scale to full on MARKUP BUY.`, PALETTE.FEP);
+      }
+    }
     dispWyEvt = wyEvt;
 
     // ── unfilled gaps ──
@@ -559,6 +589,10 @@ export function runLTI(input, userParams = {}) {
       actOwn = `HOLD. SELL if close < ${fPx(baseLo)}. Add only on MARKUP BUY / ADD`;
     }
     if (lastExitTime && !earlyZone) actOwn = `${lastSellMsg()} (${lastExitWhy}). If you still hold, you are past the exit: sell, or keep only under your own stop. Re-enter on a new BUY`;
+    if (P.useFundBase && lastFundBase && L - lastFundBase.bar <= 10 && close >= lastFundBase.stop) {
+      const fbMsg = `${lastFundBase.kind} on ${fDate(lastFundBase.date)} @ ${fPx(lastFundBase.px)} (optional 1/3 starter, stop < ${fPx(lastFundBase.stop)}).`;
+      actNote = actNote ? `${actNote} | ${fbMsg}` : fbMsg;
+    }
   }
 
   // ── WATCH level: the price (and volume) that would fire the NEXT buy-type signal ──
@@ -697,6 +731,12 @@ export function runLTI(input, userParams = {}) {
   row('Priority (4-factor rank)', isNa(priorityPct) ? 'n/a' : `${priorityPct}%  (${priParts.length}/4 legs: OBV ${fNum(obvAcc)}, 60d vol ${fPct(annVol60)})`, isNa(priorityPct) ? 'gray' : priorityPct >= 70 ? 'good' : priorityPct < 45 ? 'orange' : 'gray', false,
     'Round 37 10-slot tie-breaker (informational only, never blocks signals): equal-weight composite of the 4 surviving Round 37 factors (Buybacks, OBV Accumulation, Quality Score, Low Loss-Risk; missing legs skipped). Lifted K=10 CAGR from 10.5% to 12.3% at thr=0.65 and 13.7% at thr=0.50 (2012-26).');
   row('  Vol-adj momentum / OBV', `VAM ${fNum(vam)}  |  OBV acc ${fNum(obvAcc)}`, 'gray', true);
+  if (P.useFundBase && !isIdx) {
+    const fbOk = fortress[L] === 1;
+    const fbLast = lastFundBase ? ` | Last: ${lastFundBase.kind} ${fDate(lastFundBase.date)} @ ${fPx(lastFundBase.px)} (stop ${fPx(lastFundBase.stop)})` : '';
+    row('Fund base-to-rally', `${fbOk ? 'Fortress PASS' : 'Fortress FAIL'}${fbLast}`, fbOk ? 'good' : 'gray', false,
+      '1,124-stock backtest (2012-26; docs/FUND_BASE_RALLY_PROOF.md): FCF > 0, Safe balance sheet (Altman Z > 1.8 or D/E < 1.5), Revenue YoY > 0%, Core >= 55%. Pairs with Spring (bottom reversal) or EP (catalyst gap/thrust) for optional 1/3 starter entries.');
+  }
   if (input.verification && input.verification.price) {
     const pv = input.verification.price;
     const fv = input.verification.fundamentals;

@@ -130,7 +130,7 @@ export async function scanOne(symbol, params = {}, opts = {}) {
     const { px, input, verification } = await loadInput(symbol, { ...opts, verify: false });
     const res = runLTI(input, cleanParams(params));
     const b = px.bars, n = res.n;
-    const lastEv = [...res.events].reverse().find((e) => ['BUY', 'HALF', 'ADD', 'SELL', 'SETUP', 'EARLY'].includes(e.kind));
+    const lastEv = [...res.events].reverse().find((e) => ['BUY', 'HALF', 'ADD', 'SELL', 'SETUP', 'EARLY', 'FSPRING', 'FEP'].includes(e.kind));
     return {
       symbol: px.symbol, name: px.name, type: px.type, close: b.c[n - 1], change: b.c[n - 1] / b.c[n - 2] - 1, date: b.date[n - 1],
       key: res.now.key, tone: res.now.tone, wy: res.state.wy, wyName: res.state.wyName, score: res.fundamentals.score, core: res.fundamentals.coreScore,

@@ -216,7 +216,7 @@ function scoreRow(F, close) {
  */
 export function dailyFundamentals(table, dates, close) {
   const n = dates.length;
-  const out = { fundPts: new Float64Array(n), fundMax: new Float64Array(n), corePts: new Float64Array(n), coreMax: new Float64Array(n), detail: null, fy: null };
+  const out = { fundPts: new Float64Array(n), fundMax: new Float64Array(n), corePts: new Float64Array(n), coreMax: new Float64Array(n), fortress: new Uint8Array(n), detail: null, fy: null };
   if (!table || !table.length) return out;
   // rows ordered by filing date; when two share a filing date keep the later fiscal year
   const rows = [...table].sort((a, b) => (a.filed < b.filed ? -1 : a.filed > b.filed ? 1 : a.end < b.end ? -1 : 1))
@@ -232,6 +232,12 @@ export function dailyFundamentals(table, dates, close) {
     out.fundMax[i] = m1 + m2 + m3 + m4 + m5 + m6 + m7 + m8;
     out.corePts[i] = p1 + p2 + p3 + p6 + p7 + p8;
     out.coreMax[i] = m1 + m2 + m3 + m6 + m7 + m8;
+    // Fundamental Fortress (1,124-stock backtest, 2012-26; see docs/FUND_BASE_RALLY_PROOF.md):
+    // FCF > 0, Safety OK (Altman Z > 1.8 or D/E < 1.5), Revenue YoY > 0%, Core quality >= 55%.
+    const corePct = out.coreMax[i] > 0 ? out.corePts[i] / out.coreMax[i] : NaN;
+    if (Number.isFinite(s.fcf) && s.fcf > 0 && p6 === 1 && Number.isFinite(s.revG) && s.revG > 0 && corePct >= 0.55) {
+      out.fortress[i] = 1;
+    }
     if (i === n - 1) { out.detail = s; out.fy = { end: rows[k].end, filed: rows[k].filed }; }
   }
   return out;
