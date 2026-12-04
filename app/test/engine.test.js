@@ -261,8 +261,8 @@ test('Round 42: all 3 engineModes (Weinstein + VCP + Wyckoff, Supertrend + Wycko
   assert.notEqual(sigS, sigC, 'Supertrend + Wyckoff differs from Classic 8787');
 });
 
-test('Fundamental Base-to-Rally: fires FUND SPRING and FUND EP only when Fundamental Fortress passes', () => {
-  const n = 340;
+test('Fundamental Base-to-Rally: fires FUND SPRING and FUND EP only when Fundamental Fortress + Base Maturity pass', () => {
+  const n = 360;
   const dates = Array.from({ length: n }, (_, i) => {
     const d = new Date(Date.UTC(2024, 0, 2) + i * 86400000);
     return d.toISOString().slice(0, 10);
@@ -270,11 +270,12 @@ test('Fundamental Base-to-Rally: fires FUND SPRING and FUND EP only when Fundame
   const spy = { date: dates, c: dates.map((_, i) => 400 + i * 0.2), v: dates.map(() => 1e6) };
   const o = [], h = [], l = [], c = [], v = [];
   for (let i = 0; i < n; i++) {
-    // Rally to 220 then drop >25% to ~150 base
-    let px = i < 160 ? 180 + i * 0.25 : i < 290 ? 220 - (i - 160) * 0.55 : 150;
+    // Rally to 220, plunge to 150, then build a flat 50-bar base so SMA50 flattens by bar 335
+    let px = i < 140 ? 180 + i * 0.28 : i < 270 ? 220 - (i - 140) * 0.54 : 150;
     let open = px, hi = px + 1, lo = px - 1, vol = 1e6;
-    if (i === 300) { open = 146; lo = 144; hi = 154; px = 153; vol = 2.5e6; } // Spring reversal on 2.5x vol
-    if (i === 303) { open = 159; lo = 158; hi = 165; px = 164; vol = 2.8e6; } // EP gap-up above SMA50 on 2.8x vol
+    if (i === 265) { open = 152; lo = 150; hi = 158; px = 157; vol = 2.2e6; } // Early knife while SMA50 plunging & no SC? -> must be BLOCKED
+    if (i === 335) { open = 146; lo = 144; hi = 154; px = 153; vol = 2.5e6; } // Mature base Spring reversal -> must FIRE
+    if (i === 338) { open = 159; lo = 158; hi = 165; px = 164; vol = 2.8e6; } // Mature base EP gap-up -> must FIRE
     o.push(open); h.push(hi); l.push(lo); c.push(px); v.push(vol);
   }
   const bars = { date: dates, o, h, l, c, v };
@@ -288,8 +289,9 @@ test('Fundamental Base-to-Rally: fires FUND SPRING and FUND EP only when Fundame
   const rFail = runLTI({ bars, spy, fund: weakFund, type: 'stock' }, { useFundBase: true });
   const rOff = runLTI({ bars, spy, fund: baseFund, type: 'stock' }, { useFundBase: false });
 
-  assert.ok(rPass.events.some((e) => e.kind === 'FSPRING' && e.i === 300), 'fires FUND SPRING ⅓ on bar 300 when Fortress passes');
-  assert.ok(rPass.events.some((e) => e.kind === 'FEP' && e.i === 303), 'fires FUND EP ⅓ on bar 303 when Fortress passes');
+  assert.equal(rPass.events.some((e) => e.kind === 'FSPRING' && e.i === 265), false, 'blocks early knife while SMA50 is plunging and no SC?');
+  assert.ok(rPass.events.some((e) => e.kind === 'FSPRING' && e.i === 335), 'fires FUND SPRING ⅓ on mature base bar 335');
+  assert.ok(rPass.events.some((e) => e.kind === 'FEP' && e.i === 338), 'fires FUND EP ⅓ on mature base bar 338');
   assert.equal(rFail.events.filter((e) => e.kind === 'FSPRING' || e.kind === 'FEP').length, 0, 'blocked when Fortress fails');
   assert.equal(rOff.events.filter((e) => e.kind === 'FSPRING' || e.kind === 'FEP').length, 0, 'disabled when useFundBase=false');
 });

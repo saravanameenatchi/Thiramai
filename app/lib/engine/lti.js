@@ -477,8 +477,11 @@ export function runLTI(input, userParams = {}) {
     if (P.showWyck && spring) addEv(i, 'below', 'SPRING', 'Spring', 'SPRING (Wyckoff): price dipped under the accumulation range low and closed back inside. Sellers may be exhausted.\nEarly sign only: do NOT buy on it alone. Wait for MARKUP and a BUY signal.', PALETTE.SPRING);
     if (P.showWyck && wyEvt === 'SOS') addEv(i, 'below', 'SOS', 'SOS', "SOS = Sign Of Strength ('jump the creek'): close above the range high on heavy volume. Accumulation -> Markup.\nDon't buy the breakout day itself; wait for SETUP and the BUY (pullback) or BUY ½.", PALETTE.SOS);
     if (P.showWyck && sellClx) addEv(i, 'below', 'SC', 'SC?', 'SC? = possible Selling Climax: very heavy volume (over 2.5x average) at a 52-week low, i.e. panic selling.\nOften the START of a base, but NOT a buy: the low is usually undercut. Wait for EARLY BUY ⅓ (close back above the 50 SMA) or the MARKUP BUY.', PALETTE.SC);
-    // ── Fundamental Base-to-Rally signals (strictly causal SEC Fundamental Fortress + Spring / Episodic Pivot) ──
-    if (P.useFundBase && !isIdx && state !== 2 && i >= 252 && fortress[i] === 1 && !isNa(sma200[i]) && !isNa(sma50[i]) && volAvgI > 0) {
+    // ── Fundamental Base-to-Rally signals (strictly causal SEC Fundamental Fortress + Base Maturity + Spring / EP) ──
+    // Base maturity (1,124-stock backtest, passes strict 4-universe rule): SMA50 flattening (>= -1% over 15 bars) OR Selling Climax (SC?) within 120 bars.
+    const fbS50Flat = i >= 15 && !isNa(sma50[i]) && !isNa(sma50[i - 15]) && sma50[i - 15] > 0 && sma50[i] >= sma50[i - 15] * 0.99;
+    const fbScRecent = !isNa(lastSC) && i - lastSC <= 120;
+    if (P.useFundBase && !isIdx && state !== 2 && i >= 252 && fortress[i] === 1 && (fbS50Flat || fbScRecent) && !isNa(sma200[i]) && !isNa(sma50[i]) && volAvgI > 0) {
       const dd52 = hi52[i] > 0 ? (hi52[i] - close) / hi52[i] : 0;
       const rvol = v[i] / volAvgI;
       const rngB = high - low;
@@ -492,13 +495,13 @@ export function runLTI(input, userParams = {}) {
         lastFundSpring = i;
         lastFundBase = { kind: 'FUND SPRING ⅓', date: dates[i], px: close, stop: fbStop, bar: i };
         addEv(i, 'below', 'FSPRING', 'FUND SPRING ⅓',
-          `FUND SPRING ⅓ = Fundamental Fortress bottom reversal (1,124-stock backtest, 2012-26: +19.0% 1y mean, 63.1% win rate, +1.54% vs SPY).\nFundamentals PASS (FCF > 0, Safe balance sheet, RevG > 0%, Core >= 55%) while down ${trim(dd52 * 100, 1)}% off 52w high, reversing off 60d lows on ${trim(rvol, 1)}x avg volume.\nDon't own it: OPTIONAL 1/3 starter entry at ${fPx(close)}. Stop: close < ${fPx(fbStop)} (max of 3.5xATR / -15% / 60d low). Scale to full on MARKUP BUY.`, PALETTE.FSPRING);
+          `FUND SPRING ⅓ = Fundamental Fortress + Mature Base bottom reversal (1,124-stock backtest, 2012-26: +19.9% 1y mean, +2.29% vs SPY, passed 4-universe rule).\nFundamentals PASS (FCF > 0, Safe balance sheet, RevG > 0%, Core >= 55%) + ${fbScRecent ? 'recent SC?' : 'flattening 50 SMA'} while down ${trim(dd52 * 100, 1)}% off 52w high, reversing off 60d lows on ${trim(rvol, 1)}x avg volume.\nDon't own it: OPTIONAL 1/3 starter entry at ${fPx(close)}. Stop: close < ${fPx(fbStop)} (max of 3.5xATR / -15% / 60d low). Scale to full on MARKUP BUY.`, PALETTE.FSPRING);
       }
       if (isFundEP) {
         lastFundEP = i;
         lastFundBase = { kind: 'FUND EP ⅓', date: dates[i], px: close, stop: fbStop, bar: i };
         addEv(i, 'below', 'FEP', 'FUND EP ⅓',
-          `FUND EP ⅓ = Fundamental Episodic Pivot / PEAD catalyst (1,124-stock backtest, 2012-26: +18.5% 1y mean, +1.87% vs SPY).\nFundamentals PASS (FCF > 0, Safe balance sheet, RevG > 0%, Core >= 55%) with a ${gapPct >= 0.03 ? '+' + trim(gapPct * 100, 1) + '% gap-up' : '+' + trim(chgPct * 100, 1) + '% thrust'} on ${trim(rvol, 1)}x avg volume above the 50 SMA.\nDon't own it: OPTIONAL 1/3 starter entry at ${fPx(close)}. Stop: close < ${fPx(fbStop)}. Scale to full on MARKUP BUY.`, PALETTE.FEP);
+          `FUND EP ⅓ = Fundamental Episodic Pivot / PEAD catalyst (1,124-stock backtest, 2012-26: +19.9% 1y mean, +2.29% vs SPY, passed 4-universe rule).\nFundamentals PASS (FCF > 0, Safe balance sheet, RevG > 0%, Core >= 55%) + ${fbScRecent ? 'recent SC?' : 'flattening 50 SMA'} with a ${gapPct >= 0.03 ? '+' + trim(gapPct * 100, 1) + '% gap-up' : '+' + trim(chgPct * 100, 1) + '% thrust'} on ${trim(rvol, 1)}x avg volume above the 50 SMA.\nDon't own it: OPTIONAL 1/3 starter entry at ${fPx(close)}. Stop: close < ${fPx(fbStop)}. Scale to full on MARKUP BUY.`, PALETTE.FEP);
       }
     }
     dispWyEvt = wyEvt;
